@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Shopping List</title>
+<script id="hatch-space-target">
+    (() => {
+      const params = new URLSearchParams(location.hash.slice(1));
+      const root = document.documentElement;
+      const target = params.get("hatch_target");
+      if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+      const widget = params.get("hatch_view") === "widget";
+      root.dataset.hatchView = widget ? "widget" : "app";
+      if (widget) {
+        root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+        root.dataset.hatchInstance = params.get("hatch_instance") || "";
+        const sizes = ["small", "medium", "large", "watch", "watch_round"];
+        root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+        const style = document.createElement("style");
+        style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+        document.head.prepend(style);
+      }
+    })();
+  </script>
+<style>
+  :root{
+    --bg:#f3f7ec; --surface:#ffffff; --surface2:#eaf2df; --text:#1c2a18; --muted:#5c6d56;
+    --accent:#2e7d32; --accent-hover:#256629; --accent-text:#ffffff;
+    --border:#c9dcb8; --found-bg:#dcf0d2; --found-border:#2e7d32; --found-text:#1f5c22;
+    --warn-bg:#fff4d6; --dot:#cbdcc0; --dot-done:#2e7d32; --dot-now:#f2a900;
+    --shadow:0 4px 18px rgba(30,60,20,.10);
+    --radius:22px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#131a12; --surface:#1f2b1e; --surface2:#2a3a27; --text:#eef6e8; --muted:#a8bfa1;
+      --accent:#82c97e; --accent-hover:#9ad695; --accent-text:#10200f;
+      --border:#3d5538; --found-bg:#2f4d2a; --found-border:#82c97e; --found-text:#c8eec2;
+      --warn-bg:#3d3418; --dot:#3a4f36; --dot-done:#82c97e; --dot-now:#f5c542;
+      --shadow:0 4px 18px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    background:var(--bg); color:var(--text); line-height:1.35;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+  }
+  button{ font-family:inherit; cursor:pointer; }
+  button, [role="button"]{ min-height:48px; }
+  .wrap{ max-width:760px; margin:0 auto; padding:20px 18px 36px; }
+  /* header / progress */
+  .topbar{ display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:6px; }
+  .round-label{ font-size:22px; font-weight:800; letter-spacing:.01em; }
+  .dots{ display:flex; gap:7px; flex-wrap:wrap; }
+  .dot{ width:16px; height:16px; border-radius:50%; background:var(--dot); border:2px solid transparent; }
+  .dot.done{ background:var(--dot-done); }
+  .dot.now{ background:var(--dot-now); border-color:var(--text); transform:scale(1.15); }
+  .subtitle{ font-size:20px; color:var(--muted); margin:4px 0 16px; font-weight:600; }
+  h1{ font-size:42px; line-height:1.05; margin:10px 0 10px; font-weight:900; letter-spacing:-.02em; }
+  h2{ font-size:32px; margin:0 0 8px; font-weight:900; line-height:1.1; }
+  p.big{ font-size:22px; line-height:1.45; }
+  /* panels */
+  .panel{ background:var(--surface); border:2px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow); padding:22px; }
+  .panel + .panel{ margin-top:16px; }
+  /* memorize list */
+  .memo-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin:16px 0 20px; }
+  @media (max-width:560px){ .memo-grid{ grid-template-columns:repeat(2,1fr); } .memo-grid.count3{ grid-template-columns:repeat(3,1fr);} }
+  .memo-item{ background:var(--surface2); border-radius:18px; padding:14px 8px 12px; text-align:center; border:2px solid var(--border); }
+  .memo-item svg{ width:76px; height:76px; display:block; margin:0 auto 6px; }
+  .memo-item span{ display:block; font-size:24px; font-weight:800; line-height:1.1; }
+  /* choice grid */
+  .choice-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-top:14px; }
+  @media (max-width:560px){ .choice-grid{ grid-template-columns:repeat(2,1fr); } }
+  @media (min-width:700px){ .choice-grid{ grid-template-columns:repeat(4,1fr); } }
+  .choice{
+    position:relative; background:var(--surface); border:3px solid var(--border); border-radius:20px;
+    padding:16px 8px 12px; min-height:138px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
+    color:var(--text); transition: transform .12s ease, border-color .12s ease, background .12s ease;
+  }
+  .choice svg{ width:72px; height:72px; }
+  .choice span{ font-size:23px; font-weight:800; line-height:1.1; text-align:center; }
+  .choice:active{ transform:scale(.98); }
+  .choice.found{ background:var(--found-bg); border-color:var(--found-border); color:var(--found-text); pointer-events:none; }
+  .choice.found::after{
+    content:"✓ Found"; position:absolute; top:8px; right:8px; background:var(--found-border); color:#fff;
+    font-size:13px; font-weight:900; padding:4px 8px; border-radius:999px; letter-spacing:.02em;
+  }
+  @media (prefers-color-scheme: dark){ .choice.found::after{ color:#10200f; } }
+  .choice.wiggle{ animation:wiggle .35s ease; }
+  @keyframes wiggle{ 0%,100%{transform:translateX(0)} 25%{transform:translateX(-5px)} 75%{transform:translateX(5px)} }
+  @media (prefers-reduced-motion: reduce){ .choice.wiggle{ animation:none; } .choice{ transition:none; } }
+  /* big action buttons */
+  .btn-primary{
+    width:100%; min-height:72px; border:none; border-radius:18px; background:var(--accent); color:var(--accent-text);
+    font-size:26px; font-weight:900; padding:16px 20px; box-shadow:var(--shadow);
+  }
+  .btn-primary:hover{ background:var(--accent-hover); }
+  .btn-primary:disabled{ opacity:.45; cursor:default; }
+  .btn-secondary{
+    width:100%; min-height:64px; border-radius:16px; background:var(--surface); color:var(--text);
+    border:3px solid var(--border); font-size:22px; font-weight:800; padding:12px 16px;
+  }
+  .btn-secondary:disabled{ opacity:.45; }
+  .row{ display:flex; gap:12px; flex-wrap:wrap; }
+  .row > *{ flex:1 1 200px; }
+  /* feedback */
+  .feedback{
+    min-height:64px; display:flex; align-items:center; justify-content:center; text-align:center;
+    font-size:26px; font-weight:900; padding:12px 16px; border-radius:16px; margin:16px 0;
+  }
+  .feedback.good{ background:var(--found-bg); color:var(--found-text); border:2px solid var(--found-border); }
+  .feedback.try{ background:var(--warn-bg); color:var(--text); border:2px solid var(--border); }
+  .feedback.plain{ background:var(--surface2); color:var(--text); border:2px solid var(--border); }
+  .feedback:empty{ visibility:hidden; }
+  .found-count{ font-size:22px; font-weight:800; text-align:center; color:var(--muted); margin-top:6px; }
+  .found-count strong{ color:var(--text); font-size:26px; }
+  /* start / finish */
+  .hero-art{ display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin:14px 0 6px; }
+  .hero-art .bubble{ background:var(--surface); border:2px solid var(--border); border-radius:18px; width:92px; height:92px; display:grid; place-items:center; }
+  .hero-art svg{ width:62px; height:62px; }
+  .how{ background:var(--surface2); border-radius:16px; padding:16px 18px; margin:16px 0 20px; }
+  .how p{ margin:8px 0; font-size:21px; font-weight:650; display:flex; gap:10px; align-items:flex-start; }
+  .how .num{ flex:0 0 34px; width:34px; height:34px; border-radius:50%; background:var(--accent); color:var(--accent-text); display:grid; place-items:center; font-weight:900; font-size:19px; margin-top:1px; }
+  .stars{ font-size:44px; letter-spacing:6px; text-align:center; margin:8px 0; }
+  .hidden{ display:none !important; }
+  /* peek overlay */
+  .overlay{
+    position:fixed; inset:0; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; padding:18px; z-index:50;
+  }
+  .overlay-card{ background:var(--surface); color:var(--text); border-radius:24px; padding:22px; max-width:520px; width:100%; max-height:90vh; overflow:auto; box-shadow:0 18px 50px rgba(0,0,0,.3); }
+  .overlay-card h3{ font-size:28px; margin:0 0 6px; }
+  /* Charm */
+  html[data-hatch-target="charm"] body{ background:#000; overflow:hidden; }
+  html[data-hatch-target="charm"]{ color-scheme: dark only; }
+  .charm-frame{ }
+  html[data-hatch-target="charm"] .charm-frame{
+    position:fixed; left:50%; top:50%; width:480px; height:480px; overflow:hidden;
+    background:var(--bg); touch-action:manipulation; user-select:none; -webkit-user-select:none;
+  }
+  html[data-hatch-target="charm"] .wrap{ max-width:480px; padding:64px 48px 12px; height:480px; overflow:hidden; display:flex; flex-direction:column; }
+  html[data-hatch-target="charm"] #view-start .hero-art{ display:none; }
+  html[data-hatch-target="charm"] #view-start .subtitle{ display:none; }
+  html[data-hatch-target="charm"] #view-start p.big{ font-size:18px; line-height:1.3; margin:4px 0 6px; }
+  html[data-hatch-target="charm"] #view-start p.big br{ display:none; }
+  html[data-hatch-target="charm"] h1{ font-size:32px; margin:2px 0 4px; }
+  html[data-hatch-target="charm"] h2{ font-size:26px; }
+  html[data-hatch-target="charm"] p.big{ font-size:19px; }
+  html[data-hatch-target="charm"] .subtitle{ font-size:17px; margin-bottom:8px; }
+  html[data-hatch-target="charm"] .panel{ padding:14px; border-radius:18px; }
+  html[data-hatch-target="charm"] .memo-grid{ grid-template-columns:repeat(3,1fr); gap:8px; margin:10px 0 12px; }
+  html[data-hatch-target="charm"] .memo-item{ padding:8px 4px; }
+  html[data-hatch-target="charm"] .memo-item svg{ width:48px; height:48px; }
+  html[data-hatch-target="charm"] .memo-item span{ font-size:17px; }
+  html[data-hatch-target="charm"] .choice-grid{ grid-template-columns:repeat(3,1fr); gap:7px; margin-top:6px; }
+  html[data-hatch-target="charm"] .choice{ min-height:74px; padding:6px 4px 5px; border-radius:14px; gap:2px; }
+  html[data-hatch-target="charm"] .choice svg{ width:36px; height:36px; }
+  html[data-hatch-target="charm"] .choice span{ font-size:15px; }
+  html[data-hatch-target="charm"] #panel-recall .panel{ padding:10px; }
+  html[data-hatch-target="charm"] #panel-recall .panel h2{ font-size:20px; }
+  html[data-hatch-target="charm"] #panel-recall .btn-secondary, html[data-hatch-target="charm"] #panel-recall .btn-primary{ min-height:60px; font-size:17px; }
+  html[data-hatch-target="charm"] #panel-memorize .btn-primary{ min-height:80px; font-size:22px; }
+  html[data-hatch-target="charm"] .choice.found::after{ font-size:10px; padding:2px 6px; top:4px; right:4px; }
+  html[data-hatch-target="charm"] .btn-primary{ min-height:96px; font-size:24px; border-radius:16px; }
+  html[data-hatch-target="charm"] .btn-secondary{ min-height:96px; font-size:19px; }
+  html[data-hatch-target="charm"] .feedback{ font-size:20px; min-height:52px; margin:10px 0; padding:8px 10px; }
+  html[data-hatch-target="charm"] .round-label{ font-size:19px; }
+  html[data-hatch-target="charm"] .dot{ width:12px; height:12px; }
+  html[data-hatch-target="charm"] .hero-art .bubble{ width:64px; height:64px; }
+  html[data-hatch-target="charm"] .hero-art svg{ width:44px; height:44px; }
+  html[data-hatch-target="charm"] .how{ padding:8px 12px; margin:8px 0 10px; }
+  html[data-hatch-target="charm"] .how p{ font-size:16px; margin:4px 0; line-height:1.25; }
+  html[data-hatch-target="charm"] .how .num{ flex-basis:28px; width:28px; height:28px; font-size:16px; }
+  html[data-hatch-target="charm"] #btnStart{ min-height:84px; font-size:23px; flex:0 0 auto; }
+  html[data-hatch-target="charm"] .found-count{ font-size:17px; }
+  html[data-hatch-target="charm"] .overlay{ position:absolute; }
+</style>
+</head>
+<body>
+<div class="charm-frame" id="charmFrame">
+  <div class="wrap" id="wrap">
+
+    <!-- START -->
+    <section id="view-start">
+      <div class="hero-art" aria-hidden="true">
+        <div class="bubble" data-icon="apple"></div>
+        <div class="bubble" data-icon="milk"></div>
+        <div class="bubble" data-icon="bread"></div>
+        <div class="bubble" data-icon="carrot"></div>
+      </div>
+      <h1>Shopping List</h1>
+      <p class="big">Look at the shopping list.<br>Remember what is on it.<br>Then find those things.</p>
+      <div class="how">
+        <p><span class="num">1</span><span>Look at the list for as long as you like. There is no hurry.</span></p>
+        <p><span class="num">2</span><span>Tap <strong>“I am ready”</strong> when you are ready.</span></p>
+        <p><span class="num">3</span><span>Tap the things that were on your list. You get one free peek each round.</span></p>
+      </div>
+      <button class="btn-primary" id="btnStart">Start playing</button>
+      <p class="subtitle" style="text-align:center;margin-top:14px;">10 short rounds &nbsp;•&nbsp; No timer &nbsp;•&nbsp; No losing</p>
+    </section>
+
+    <!-- GAME -->
+    <section id="view-game" class="hidden">
+      <div class="topbar">
+        <div class="round-label" id="roundLabel">Round 1 of 10</div>
+        <div class="dots" id="dots" aria-label="Progress"></div>
+      </div>
+
+      <!-- MEMORIZE -->
+      <div id="panel-memorize">
+        <div class="panel">
+          <h2>Remember these:</h2>
+          <p class="subtitle" style="margin-bottom:0;">Take your time. Look at each picture and name.</p>
+          <div class="memo-grid" id="memoGrid"></div>
+          <button class="btn-primary" id="btnReady">I am ready</button>
+        </div>
+      </div>
+
+      <!-- RECALL -->
+      <div id="panel-recall" class="hidden">
+        <div class="feedback plain" id="feedback" aria-live="polite">Tap the things from your list.</div>
+        <div class="panel" style="padding-top:16px;">
+          <h2 style="font-size:26px;">Which ones were on your list?</h2>
+          <div class="found-count" id="foundCount">Found <strong>0</strong> of 3</div>
+          <div class="choice-grid" id="choiceGrid"></div>
+        </div>
+        <div style="height:14px"></div>
+        <div class="row">
+          <button class="btn-secondary" id="btnPeek">👀 &nbsp;Peek at list (1 left)</button>
+          <button class="btn-primary hidden" id="btnNext">Next round →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- FINISH -->
+    <section id="view-finish" class="hidden">
+      <div class="panel" style="text-align:center; padding:32px 22px;">
+        <div class="stars" aria-hidden="true">⭐ ⭐ ⭐</div>
+        <h2 style="font-size:38px;">Well done!</h2>
+        <p class="big">You finished all 10 rounds.<br>You remembered every shopping list.</p>
+        <p class="big" style="font-weight:800;">Great memory work today.</p>
+        <div class="hero-art" aria-hidden="true">
+          <div class="bubble" data-icon="grapes"></div>
+          <div class="bubble" data-icon="cheese"></div>
+          <div class="bubble" data-icon="orange"></div>
+        </div>
+        <button class="btn-primary" id="btnAgain" style="margin-top:16px;">Play again</button>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<!-- PEEK OVERLAY -->
+<div class="overlay hidden" id="peekOverlay" role="dialog" aria-modal="true" aria-label="Your shopping list">
+  <div class="overlay-card">
+    <h3>Your list</h3>
+    <p style="font-size:20px;color:var(--muted);margin:0;font-weight:600;">Here it is — take a good look.</p>
+    <div class="memo-grid" id="peekGrid"></div>
+    <button class="btn-primary" id="btnClosePeek">Got it — back to shopping</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  // ---------- Grocery icons (simple, clear SVG pictures) ----------
+  function svgWrap(inner){ return '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'+inner+'</svg>'; }
+  var ICONS = {
+    apple: svgWrap('<circle cx="50" cy="58" r="30" fill="#e53935"/><path d="M50 28 Q52 16 64 12" stroke="#6d4c41" stroke-width="5" fill="none" stroke-linecap="round"/><ellipse cx="62" cy="22" rx="12" ry="7" fill="#43a047" transform="rotate(-20 62 22)"/><ellipse cx="38" cy="48" rx="7" ry="11" fill="#ef9a9a" opacity=".7"/>'),
+    banana: svgWrap('<path d="M18 28 Q22 72 72 82 Q84 84 82 72 Q50 66 34 22 Q28 14 18 28Z" fill="#fdd835" stroke="#f9a825" stroke-width="3"/><path d="M28 30 Q36 58 66 70" stroke="#f9a825" stroke-width="3" fill="none"/>'),
+    milk: svgWrap('<rect x="30" y="28" width="40" height="56" rx="4" fill="#e3f2fd" stroke="#90caf9" stroke-width="3"/><path d="M30 28 L50 12 L70 28Z" fill="#bbdefb" stroke="#90caf9" stroke-width="3"/><rect x="36" y="48" width="28" height="20" rx="3" fill="#42a5f5"/><text x="50" y="62" text-anchor="middle" font-size="11" font-weight="900" fill="white">MILK</text>'),
+    bread: svgWrap('<path d="M16 48 Q16 28 38 28 L62 28 Q84 28 84 48 Q84 58 76 60 L76 84 L24 84 L24 60 Q16 58 16 48Z" fill="#d7a86a" stroke="#a67c3a" stroke-width="3"/><path d="M34 40 L40 50 M50 40 L56 50 M66 40 L72 50" stroke="#a67c3a" stroke-width="3" stroke-linecap="round"/>'),
+    eggs: svgWrap('<ellipse cx="36" cy="62" rx="16" ry="20" fill="#fff8e1" stroke="#d7ccc8" stroke-width="3"/><ellipse cx="64" cy="62" rx="16" ry="20" fill="#fff3e0" stroke="#d7ccc8" stroke-width="3"/><ellipse cx="50" cy="48" rx="15" ry="18" fill="#ffffff" stroke="#d7ccc8" stroke-width="3"/>'),
+    cheese: svgWrap('<path d="M12 66 L88 38 L88 74 Q88 82 80 82 L20 82 Q12 82 12 74Z" fill="#ffca28" stroke="#f9a825" stroke-width="3"/><circle cx="38" cy="66" r="6" fill="#f9a825"/><circle cx="62" cy="60" r="8" fill="#f9a825"/><circle cx="74" cy="72" r="5" fill="#f9a825"/>'),
+    carrot: svgWrap('<path d="M38 34 L62 34 L52 86 Q50 92 48 86Z" fill="#fb8c00" stroke="#e65100" stroke-width="3"/><path d="M50 34 Q38 16 28 18 Q36 30 44 34 M50 34 Q50 12 60 10 Q62 26 56 34 M50 34 Q64 18 74 22 Q66 32 56 34" fill="#43a047"/>'),
+    orange: svgWrap('<circle cx="50" cy="56" r="32" fill="#fb8c00"/><circle cx="50" cy="56" r="32" fill="none" stroke="#e65100" stroke-width="3"/><ellipse cx="58" cy="20" rx="11" ry="6" fill="#43a047" transform="rotate(-15 58 20)"/><rect x="47" y="20" width="6" height="8" rx="2" fill="#6d4c41"/><circle cx="38" cy="46" r="5" fill="#ffcc80" opacity=".8"/>'),
+    grapes: svgWrap('<circle cx="38" cy="44" r="11" fill="#7e57c2"/><circle cx="62" cy="44" r="11" fill="#7e57c2"/><circle cx="50" cy="56" r="11" fill="#9575cd"/><circle cx="38" cy="66" r="11" fill="#9575cd"/><circle cx="62" cy="66" r="11" fill="#7e57c2"/><circle cx="50" cy="78" r="10" fill="#7e57c2"/><ellipse cx="60" cy="20" rx="12" ry="7" fill="#43a047" transform="rotate(-15 60 20)"/><path d="M50 28 L50 34" stroke="#6d4c41" stroke-width="5" stroke-linecap="round"/>'),
+    tomato: svgWrap('<circle cx="50" cy="58" r="30" fill="#e53935"/><path d="M50 30 L42 20 L48 28 L36 24 L44 32 L32 34 L46 36 L50 28 L54 36 L68 34 L56 32 L64 24 L52 28 L58 20Z" fill="#43a047"/><ellipse cx="38" cy="50" rx="6" ry="10" fill="#ef9a9a" opacity=".7"/>'),
+    broccoli: svgWrap('<path d="M42 58 L58 58 L54 86 Q50 90 46 86Z" fill="#aed581" stroke="#7cb342" stroke-width="3"/><circle cx="34" cy="44" r="15" fill="#43a047"/><circle cx="52" cy="34" r="17" fill="#388e3c"/><circle cx="68" cy="46" r="14" fill="#43a047"/><circle cx="50" cy="50" r="14" fill="#4caf50"/>'),
+    fish: svgWrap('<path d="M12 50 Q38 24 64 50 Q38 76 12 50Z" fill="#42a5f5" stroke="#1565c0" stroke-width="3"/><path d="M64 50 L86 32 L82 50 L86 68Z" fill="#1e88e5" stroke="#1565c0" stroke-width="3"/><circle cx="32" cy="46" r="4" fill="#0d2b45"/><path d="M44 36 Q50 50 44 64" stroke="#1565c0" stroke-width="3" fill="none"/>'),
+    strawberries: svgWrap('<path d="M50 88 Q26 66 28 44 Q30 30 50 32 Q70 30 72 44 Q74 66 50 88Z" fill="#e53935"/><path d="M50 32 L40 20 L46 30 L34 24 L44 32 L50 26 L56 32 L66 24 L54 30 L60 20Z" fill="#43a047"/><circle cx="42" cy="52" r="2.5" fill="#ffcdd2"/><circle cx="58" cy="52" r="2.5" fill="#ffcdd2"/><circle cx="50" cy="66" r="2.5" fill="#ffcdd2"/><circle cx="42" cy="70" r="2.5" fill="#ffcdd2"/><circle cx="58" cy="70" r="2.5" fill="#ffcdd2"/>'),
+    lemon: svgWrap('<ellipse cx="50" cy="52" rx="34" ry="24" fill="#fdd835" stroke="#f9a825" stroke-width="3" transform="rotate(-25 50 52)"/><ellipse cx="36" cy="44" rx="8" ry="5" fill="#fff9c4" opacity=".9" transform="rotate(-25 36 44)"/>'),
+    pear: svgWrap('<path d="M50 30 Q62 30 64 46 Q76 56 70 72 Q64 86 50 86 Q36 86 30 72 Q24 56 36 46 Q38 30 50 30Z" fill="#9ccc65" stroke="#689f38" stroke-width="3"/><path d="M50 30 Q52 18 62 14" stroke="#6d4c41" stroke-width="5" fill="none" stroke-linecap="round"/><ellipse cx="40" cy="58" rx="5" ry="9" fill="#dcedc8" opacity=".8"/>'),
+    corn: svgWrap('<ellipse cx="50" cy="46" rx="16" ry="30" fill="#ffca28" stroke="#f9a825" stroke-width="3"/><path d="M38 30 L62 30 M36 44 L64 44 M38 58 L62 58" stroke="#f9a825" stroke-width="2.5"/><path d="M36 62 Q20 78 24 90 Q38 84 44 68 M64 62 Q80 78 76 90 Q62 84 56 68" fill="#43a047"/>')
+  };
+  var ITEMS = [
+    {id:'apple', name:'Apple'}, {id:'banana', name:'Banana'}, {id:'milk', name:'Milk'},
+    {id:'bread', name:'Bread'}, {id:'eggs', name:'Eggs'}, {id:'cheese', name:'Cheese'},
+    {id:'carrot', name:'Carrot'}, {id:'orange', name:'Orange'}, {id:'grapes', name:'Grapes'},
+    {id:'tomato', name:'Tomato'}, {id:'broccoli', name:'Broccoli'}, {id:'fish', name:'Fish'},
+    {id:'strawberries', name:'Strawberries'}, {id:'lemon', name:'Lemon'}, {id:'pear', name:'Pear'}, {id:'corn', name:'Corn'}
+  ];
+  var PRAISE = ['Well done!','Great job!','Yes — that\'s right!','Perfect!','You remembered!','Lovely — that\'s one!'];
+  var ROUND_COUNTS = [3,3,4,4,5,5,5,6,6,6];
+  var TOTAL = 10;
+
+  var state = { round:0, targets:[], choices:[], found:new Set(), peekLeft:1, busy:false };
+  var audioCtx = null;
+
+  function $(id){ return document.getElementById(id); }
+  function shuffle(a){ var arr=a.slice(); for(var i=arr.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=arr[i]; arr[i]=arr[j]; arr[j]=t; } return arr; }
+  function ensureAudio(){
+    try{
+      if(!audioCtx){ var AC = window.AudioContext || window.webkitAudioContext; if(AC) audioCtx = new AC(); }
+      if(audioCtx && audioCtx.state==='suspended') audioCtx.resume();
+    }catch(e){}
+  }
+  function chime(){
+    if(!audioCtx) return;
+    try{
+      var t = audioCtx.currentTime;
+      [659.25, 783.99].forEach(function(freq,i){
+        var o = audioCtx.createOscillator(); var g = audioCtx.createGain();
+        o.type='sine'; o.frequency.value=freq;
+        g.gain.setValueAtTime(0.0001, t + i*0.14);
+        g.gain.exponentialRampToValueAtTime(0.22, t + i*0.14 + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + i*0.14 + 0.55);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(t + i*0.14); o.stop(t + i*0.14 + 0.6);
+      });
+    }catch(e){}
+  }
+  function softTone(){
+    if(!audioCtx) return;
+    try{
+      var t = audioCtx.currentTime;
+      var o = audioCtx.createOscillator(); var g = audioCtx.createGain();
+      o.type='sine'; o.frequency.value=330;
+      g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.08,t+0.03); g.gain.exponentialRampToValueAtTime(0.0001,t+0.3);
+      o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t+0.32);
+    }catch(e){}
+  }
+
+  function renderDots(){
+    var d = $('dots'); d.innerHTML='';
+    for(var i=0;i<TOTAL;i++){
+      var s=document.createElement('span'); s.className='dot'+(i<state.round?' done':(i===state.round?' now':''));
+      d.appendChild(s);
+    }
+  }
+  function itemById(id){ for(var i=0;i<ITEMS.length;i++) if(ITEMS[i].id===id) return ITEMS[i]; return ITEMS[0]; }
+
+  function startGame(){
+    ensureAudio();
+    state.round=0; state.found=new Set();
+    $('view-start').classList.add('hidden');
+    $('view-finish').classList.add('hidden');
+    $('view-game').classList.remove('hidden');
+    startRound();
+  }
+  function startRound(){
+    var count = ROUND_COUNTS[state.round];
+    var picked = shuffle(ITEMS).slice(0, count);
+    state.targets = picked;
+    var targetIds = {}; picked.forEach(function(p){ targetIds[p.id]=true; });
+    var pool = ITEMS.filter(function(it){ return !targetIds[it.id]; });
+    var isCharm = document.documentElement.dataset.hatchTarget==='charm';
+    var extraCount = isCharm ? 2 : (count<=3 ? 3 : (count===4 ? 4 : (count===5 ? 4 : 4)));
+    var distractors = shuffle(pool).slice(0, extraCount);
+    state.choices = shuffle(picked.concat(distractors));
+    state.found = new Set();
+    state.peekLeft = 1;
+    state.busy=false;
+    $('roundLabel').textContent = 'Round '+(state.round+1)+' of '+TOTAL;
+    renderDots();
+    // memorize grid
+    var mg = $('memoGrid'); mg.innerHTML=''; mg.className='memo-grid'+(count===3?' count3':'');
+    picked.forEach(function(it){
+      var div=document.createElement('div'); div.className='memo-item';
+      div.innerHTML = ICONS[it.id] + '<span>'+it.name+'</span>';
+      mg.appendChild(div);
+    });
+    $('panel-memorize').classList.remove('hidden');
+    $('panel-recall').classList.add('hidden');
+    window.scrollTo({top:0, behavior:'smooth'});
+  }
+  function showRecall(){
+    ensureAudio();
+    // build choice grid
+    var cg = $('choiceGrid'); cg.innerHTML='';
+    state.choices.forEach(function(it){
+      var b=document.createElement('button'); b.className='choice'; b.type='button';
+      b.setAttribute('data-id', it.id);
+      b.setAttribute('aria-label', it.name);
+      b.innerHTML = ICONS[it.id] + '<span>'+it.name+'</span>';
+      b.addEventListener('click', function(){ onPick(it, b); });
+      cg.appendChild(b);
+    });
+    updateFoundCount();
+    setFeedback('Tap the things from your list.', 'plain');
+    $('btnPeek').disabled=false;
+    $('btnPeek').innerHTML='👀 &nbsp;Peek at list (1 left)';
+    $('btnNext').classList.add('hidden');
+    $('panel-memorize').classList.add('hidden');
+    $('panel-recall').classList.remove('hidden');
+    window.scrollTo({top:0, behavior:'smooth'});
+  }
+  function setFeedback(text, kind){
+    var f=$('feedback'); f.textContent=text; f.className='feedback '+(kind||'plain');
+  }
+  function updateFoundCount(){
+    $('foundCount').innerHTML='Found <strong>'+state.found.size+'</strong> of '+state.targets.length;
+  }
+  function onPick(item, btn){
+    if(state.busy) return;
+    if(state.found.has(item.id)) return;
+    ensureAudio();
+    var isTarget = state.targets.some(function(t){ return t.id===item.id; });
+    if(isTarget){
+      state.found.add(item.id);
+      btn.classList.add('found');
+      btn.disabled=true;
+      chime();
+      if(window.navigator && navigator.vibrate) { try{ navigator.vibrate(12); }catch(e){} }
+      updateFoundCount();
+      if(state.found.size >= state.targets.length){
+        setFeedback('🎉 You found them all! Well done!', 'good');
+        state.busy=true;
+        var isLast = state.round >= TOTAL-1;
+        var nb=$('btnNext');
+        nb.textContent = isLast ? 'See how you did →' : 'Next round →';
+        nb.classList.remove('hidden');
+        $('btnPeek').disabled=true;
+      } else {
+        setFeedback(PRAISE[Math.floor(Math.random()*PRAISE.length)]+' '+(state.targets.length-state.found.size)+' more to find.', 'good');
+      }
+    } else {
+      softTone();
+      btn.classList.remove('wiggle'); void btn.offsetWidth; btn.classList.add('wiggle');
+      setFeedback('Try again — that one was not on your list. You can do it.', 'try');
+    }
+  }
+  function nextRound(){
+    ensureAudio();
+    if(state.round >= TOTAL-1){
+      $('view-game').classList.add('hidden');
+      $('view-finish').classList.remove('hidden');
+      // mark all dots done
+      state.round = TOTAL; renderDots();
+      window.scrollTo({top:0});
+      return;
+    }
+    state.round++;
+    startRound();
+  }
+  function openPeek(){
+    if(state.peekLeft<=0) return;
+    ensureAudio();
+    state.peekLeft--;
+    var pg=$('peekGrid'); pg.innerHTML='';
+    state.targets.forEach(function(it){
+      var div=document.createElement('div'); div.className='memo-item';
+      div.innerHTML=ICONS[it.id]+'<span>'+it.name+'</span>';
+      pg.appendChild(div);
+    });
+    $('peekOverlay').classList.remove('hidden');
+    $('btnPeek').disabled=true;
+    $('btnPeek').innerHTML='Peek used for this round';
+  }
+  function closePeek(){ $('peekOverlay').classList.add('hidden'); }
+
+  // hero icons
+  document.querySelectorAll('[data-icon]').forEach(function(el){
+    var id=el.getAttribute('data-icon'); if(ICONS[id]) el.innerHTML=ICONS[id];
+  });
+
+  $('btnStart').addEventListener('click', startGame);
+  $('btnReady').addEventListener('click', showRecall);
+  $('btnNext').addEventListener('click', nextRound);
+  $('btnAgain').addEventListener('click', startGame);
+  $('btnPeek').addEventListener('click', openPeek);
+  $('btnClosePeek').addEventListener('click', closePeek);
+  $('peekOverlay').addEventListener('click', function(e){ if(e.target===$('peekOverlay')) closePeek(); });
+  document.addEventListener('contextmenu', function(e){ if(document.documentElement.dataset.hatchTarget==='charm') e.preventDefault(); });
+
+  // Charm scaling
+  function fitCharm(){
+    if(document.documentElement.dataset.hatchTarget!=='charm') return;
+    var frame=$('charmFrame'); if(!frame) return;
+    var s=Math.min(window.innerWidth, window.innerHeight)/480;
+    frame.style.transform='translate(-50%,-50%) scale('+s+')';
+  }
+  window.addEventListener('resize', fitCharm);
+  fitCharm();
+})();
+</script>
+</body>
+</html>

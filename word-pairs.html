@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <script id="hatch-space-target">
+      (() => {
+        const params = new URLSearchParams(location.hash.slice(1));
+        const root = document.documentElement;
+        const target = params.get("hatch_target");
+        if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+        const widget = params.get("hatch_view") === "widget";
+        root.dataset.hatchView = widget ? "widget" : "app";
+        if (widget) {
+          root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+          root.dataset.hatchInstance = params.get("hatch_instance") || "";
+          const sizes = ["small", "medium", "large", "watch", "watch_round"];
+          root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+          const style = document.createElement("style");
+          style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+          document.head.prepend(style);
+        }
+      })();
+    </script>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Word Pairs</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --bg: #f2f7f4;
+        --card: #ffffff;
+        --card-edge: #cfded6;
+        --ink: #17352c;
+        --ink-soft: #47645a;
+        --accent: #0d7a5f;
+        --accent-strong: #095c47;
+        --accent-ink: #ffffff;
+        --good: #1e8e5a;
+        --good-bg: #dff3e6;
+        --warm: #e8a020;
+        --warm-bg: #fdf0d3;
+        --choice-bg: #ffffff;
+        --shadow: 0 4px 14px rgba(23, 53, 44, 0.10);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0d1a16;
+          --card: #183028;
+          --card-edge: #2e4a3f;
+          --ink: #e9f4ee;
+          --ink-soft: #a9c6b8;
+          --accent: #2cb58c;
+          --accent-strong: #57cda9;
+          --accent-ink: #06231b;
+          --good: #4cc984;
+          --good-bg: #173d2a;
+          --warm: #f2b544;
+          --warm-bg: #3d2f10;
+          --choice-bg: #1b352c;
+          --shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+        }
+      }
+      /* The Charm panel is AMOLED: always use the dark palette there. */
+      html[data-hatch-target="charm"] {
+        color-scheme: dark only;
+        --bg: #000000;
+        --card: #12241e;
+        --card-edge: #2e4a3f;
+        --ink: #eef7f1;
+        --ink-soft: #a9c6b8;
+        --accent: #2cb58c;
+        --accent-strong: #57cda9;
+        --accent-ink: #06231b;
+        --good: #4cc984;
+        --good-bg: #173d2a;
+        --warm: #f2b544;
+        --warm-bg: #3d2f10;
+        --choice-bg: #16291f;
+        --shadow: none;
+      }
+
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Atkinson Hyperlegible", "Segoe UI", Verdana, system-ui, sans-serif;
+        font-size: 20px;
+        line-height: 1.45;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      #frame { min-height: 100dvh; display: flex; flex-direction: column; }
+      #app {
+        flex: 1;
+        width: 100%;
+        max-width: 660px;
+        margin: 0 auto;
+        padding: 18px 20px 28px;
+        display: flex;
+        flex-direction: column;
+        box-sizing: border-box;
+      }
+
+      /* ---------- top bar: round label + progress dots ---------- */
+      #topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 36px;
+        margin-bottom: 10px;
+      }
+      #roundLabel { font-size: 19px; font-weight: 700; color: var(--ink-soft); }
+      #dots { display: flex; gap: 7px; flex-wrap: nowrap; }
+      .dot {
+        width: 15px; height: 15px; border-radius: 50%;
+        border: 3px solid var(--accent);
+        background: transparent;
+        box-sizing: border-box;
+      }
+      .dot.done { background: var(--accent); }
+      .dot.now { background: var(--warm); border-color: var(--warm); }
+
+      /* ---------- screens ---------- */
+      .screen { display: flex; flex-direction: column; align-items: center; flex: 1; }
+      .screen[hidden] { display: none; }
+      h1 { font-size: 46px; margin: 10px 0 6px; text-align: center; line-height: 1.1; }
+      h2 { font-size: 34px; margin: 6px 0 8px; text-align: center; line-height: 1.15; }
+      .lead { font-size: 23px; text-align: center; color: var(--ink-soft); margin: 4px 0 14px; max-width: 34ch; }
+      .hint { font-size: 20px; text-align: center; color: var(--ink-soft); margin: 2px 0 12px; }
+
+      .btn-primary {
+        font-family: inherit;
+        font-size: 27px;
+        font-weight: 700;
+        color: var(--accent-ink);
+        background: var(--accent);
+        border: none;
+        border-radius: 20px;
+        padding: 20px 40px;
+        min-height: 76px;
+        min-width: 240px;
+        cursor: pointer;
+        box-shadow: var(--shadow);
+        margin-top: auto;
+      }
+      .btn-primary:active { background: var(--accent-strong); }
+      button:focus-visible { outline: 4px solid var(--warm); outline-offset: 3px; }
+
+      /* ---------- pair cards (learn phase) ---------- */
+      #pairList { width: 100%; display: flex; flex-direction: column; gap: 14px; margin-bottom: 20px; }
+      .pair-card {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        background: var(--card);
+        border: 3px solid var(--card-edge);
+        border-radius: 22px;
+        padding: 14px 18px;
+        box-shadow: var(--shadow);
+      }
+      .pair-side { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 38%; }
+      .pair-side svg { width: 74px; height: 74px; color: var(--accent-strong); }
+      .pair-word { font-size: 27px; font-weight: 700; letter-spacing: 0.04em; text-align: center; }
+      .pair-link { display: flex; flex-direction: column; align-items: center; color: var(--ink-soft); width: 24%; }
+      .pair-link .arrow { font-size: 34px; line-height: 1; color: var(--warm); font-weight: 700; }
+      .pair-link .goes { font-size: 16px; text-align: center; }
+
+      /* example card on the start screen */
+      .example { width: 100%; margin: 6px 0 18px; }
+
+      /* ---------- quiz ---------- */
+      #promptCard {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        background: var(--warm-bg);
+        border: 3px solid var(--warm);
+        border-radius: 24px;
+        padding: 16px 24px 12px;
+        width: 100%;
+        box-sizing: border-box;
+      }
+      #promptCard svg { width: 92px; height: 92px; color: var(--accent-strong); }
+      #promptWord { font-size: 46px; font-weight: 700; letter-spacing: 0.05em; line-height: 1.1; }
+      #quizQuestion { font-size: 26px; text-align: center; margin: 14px 0 4px; }
+      #feedback {
+        font-size: 25px;
+        font-weight: 700;
+        text-align: center;
+        min-height: 38px;
+        margin: 4px 0 10px;
+        color: var(--accent-strong);
+      }
+      #feedback.try { color: var(--ink-soft); }
+      #choices { width: 100%; display: flex; flex-direction: column; gap: 14px; }
+      .choice {
+        font-family: inherit;
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        width: 100%;
+        min-height: 98px;
+        padding: 12px 22px;
+        background: var(--choice-bg);
+        color: var(--ink);
+        border: 3px solid var(--card-edge);
+        border-radius: 22px;
+        cursor: pointer;
+        box-shadow: var(--shadow);
+        text-align: left;
+      }
+      .choice svg { width: 62px; height: 62px; flex: none; color: var(--accent-strong); }
+      .choice .choice-word { font-size: 32px; font-weight: 700; letter-spacing: 0.04em; }
+      .choice.right { background: var(--good-bg); border-color: var(--good); }
+      .choice.missed { opacity: 0.42; }
+      .choice:disabled { cursor: default; }
+
+      /* ---------- round done / finish ---------- */
+      .big-badge { margin: 22px 0 6px; color: var(--warm); }
+      .big-badge svg { width: 110px; height: 110px; }
+      .stars { display: flex; gap: 10px; margin: 18px 0 4px; color: var(--warm); }
+      .stars svg { width: 64px; height: 64px; }
+      .finish-text { font-size: 24px; text-align: center; color: var(--ink-soft); max-width: 32ch; margin: 6px 0 18px; }
+
+      @keyframes pop {
+        0% { transform: scale(1); }
+        40% { transform: scale(1.06); }
+        100% { transform: scale(1); }
+      }
+      .pop { animation: pop 0.45s ease; }
+      @media (prefers-reduced-motion: reduce) {
+        .pop { animation: none; }
+      }
+
+      /* ---------- Muse Charm: fixed 480x480 frame, no scrolling ---------- */
+      html[data-hatch-target="charm"] body { padding-bottom: 0; overflow: hidden; background: #000; }
+      html[data-hatch-target="charm"] #frame {
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        width: 480px;
+        height: 480px;
+        min-height: 0;
+        transform: translate(-50%, -50%) scale(1);
+        background: var(--bg);
+        overflow: hidden;
+        touch-action: manipulation;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      html[data-hatch-target="charm"] #app { max-width: none; padding: 42px 48px 10px; height: 480px; }
+      html[data-hatch-target="charm"] #topbar { margin-bottom: 2px; min-height: 24px; }
+      html[data-hatch-target="charm"] #roundLabel { font-size: 17px; }
+      html[data-hatch-target="charm"] .dot { width: 12px; height: 12px; border-width: 2px; }
+      html[data-hatch-target="charm"] #dots { gap: 5px; }
+      html[data-hatch-target="charm"] h1 { font-size: 36px; margin-top: 2px; }
+      html[data-hatch-target="charm"] h2 { font-size: 24px; margin: 2px 0 4px; }
+      html[data-hatch-target="charm"] .lead { font-size: 18px; margin-bottom: 8px; }
+      html[data-hatch-target="charm"] .hint { font-size: 17px; margin-bottom: 6px; }
+      html[data-hatch-target="charm"] #screen-learn .hint { display: none; }
+      html[data-hatch-target="charm"] .example { margin-bottom: 10px; }
+      html[data-hatch-target="charm"] #pairList { gap: 8px; margin-bottom: 10px; flex: 1; }
+      html[data-hatch-target="charm"] .pair-card { padding: 4px 10px; border-radius: 16px; flex: 1; }
+      html[data-hatch-target="charm"] .pair-side { flex-direction: row; gap: 8px; width: 40%; justify-content: center; }
+      html[data-hatch-target="charm"] .pair-side svg { width: 34px; height: 34px; flex: none; }
+      html[data-hatch-target="charm"] .pair-word { font-size: 20px; }
+      html[data-hatch-target="charm"] .pair-link .arrow { font-size: 24px; }
+      html[data-hatch-target="charm"] .pair-link .goes { font-size: 13px; }
+      html[data-hatch-target="charm"] .btn-primary { font-size: 24px; min-height: 76px; padding: 12px 30px; min-width: 220px; }
+      html[data-hatch-target="charm"] #screen-start .btn-primary,
+      html[data-hatch-target="charm"] #screen-round .btn-primary,
+      html[data-hatch-target="charm"] #screen-done .btn-primary { min-height: 96px; }
+      html[data-hatch-target="charm"] #promptCard { padding: 4px 16px; border-radius: 18px; flex-direction: row; justify-content: center; gap: 16px; }
+      html[data-hatch-target="charm"] #promptCard svg { width: 40px; height: 40px; }
+      html[data-hatch-target="charm"] #promptWord { font-size: 34px; }
+      html[data-hatch-target="charm"] #quizQuestion { display: none; }
+      html[data-hatch-target="charm"] #feedback { font-size: 20px; min-height: 26px; margin: 4px 0 6px; }
+      html[data-hatch-target="charm"] #choices { gap: 9px; flex: 1; }
+      html[data-hatch-target="charm"] .choice { min-height: 96px; flex: 1; border-radius: 18px; padding: 8px 18px; }
+      html[data-hatch-target="charm"] .choice svg { width: 48px; height: 48px; }
+      html[data-hatch-target="charm"] .choice .choice-word { font-size: 28px; }
+      html[data-hatch-target="charm"] .big-badge svg { width: 84px; height: 84px; }
+      html[data-hatch-target="charm"] .stars svg { width: 52px; height: 52px; }
+      html[data-hatch-target="charm"] .finish-text { font-size: 20px; }
+    </style>
+  </head>
+  <body>
+    <div id="frame">
+      <main id="app">
+        <div id="topbar">
+          <span id="roundLabel">Word Pairs</span>
+          <div id="dots" aria-hidden="true"></div>
+        </div>
+
+        <!-- Start -->
+        <section id="screen-start" class="screen">
+          <h1>Word Pairs</h1>
+          <p class="lead">Some words go together. First you see the pairs, like this one:</p>
+          <div class="example" id="examplePair"></div>
+          <p class="lead">Then the pairs hide, and you tap the word that goes with the one on screen. There is no timer — take all the time you like.</p>
+          <button id="btnStart" class="btn-primary" type="button">Start Playing</button>
+        </section>
+
+        <!-- Learn the pairs -->
+        <section id="screen-learn" class="screen" hidden>
+          <h2 id="learnTitle">Look at these pairs</h2>
+          <p class="hint">Take your time and say them to yourself.</p>
+          <div id="pairList"></div>
+          <button id="btnReady" class="btn-primary" type="button">I&rsquo;m Ready</button>
+        </section>
+
+        <!-- Quiz -->
+        <section id="screen-quiz" class="screen" hidden>
+          <div id="promptCard">
+            <span id="promptIcon"></span>
+            <span id="promptWord">CUP</span>
+          </div>
+          <p id="quizQuestion">What goes with it?</p>
+          <p id="feedback" role="status" aria-live="polite"></p>
+          <div id="choices"></div>
+        </section>
+
+        <!-- Round finished -->
+        <section id="screen-round" class="screen" hidden>
+          <div class="big-badge" id="roundBadge"></div>
+          <h2 id="roundDoneTitle">Round done!</h2>
+          <p class="finish-text" id="roundDoneText">You remembered those pairs. Well done.</p>
+          <button id="btnNext" class="btn-primary" type="button">Next Round</button>
+        </section>
+
+        <!-- All finished -->
+        <section id="screen-done" class="screen" hidden>
+          <div class="stars" id="finishStars"></div>
+          <h2>Well Done!</h2>
+          <p class="finish-text">You finished all 10 rounds of Word Pairs. Your memory got a good workout today.</p>
+          <button id="btnAgain" class="btn-primary" type="button">Play Again</button>
+        </section>
+      </main>
+    </div>
+
+    <script>
+      "use strict";
+
+      /* ---------------- pictures (simple line drawings) ---------------- */
+      var ICONS = {
+        CUP: '<path d="M26 34h44v24a13 13 0 0 1-13 13H39a13 13 0 0 1-13-13z"/><path d="M70 40c9 0 13 5 13 10s-4 10-13 10"/><path d="M20 86h56"/>',
+        SAUCER: '<ellipse cx="50" cy="68" rx="34" ry="9"/><path d="M33 54q17 9 34 0"/><path d="M40 54v-4M60 54v-4"/>',
+        KEY: '<circle cx="34" cy="50" r="13"/><path d="M47 50h36"/><path d="M68 50v12"/><path d="M83 50v9"/>',
+        LOCK: '<rect x="31" y="44" width="38" height="34" rx="7"/><path d="M39 44V33a11 11 0 0 1 22 0v11"/><circle cx="50" cy="58" r="4"/><path d="M50 62v7"/>',
+        DOG: '<ellipse cx="27" cy="46" rx="8" ry="15"/><ellipse cx="73" cy="46" rx="8" ry="15"/><circle cx="50" cy="54" r="22"/><ellipse cx="50" cy="64" rx="11" ry="7"/><ellipse cx="50" cy="61" rx="4.5" ry="3" fill="currentColor" stroke="none"/><circle cx="42" cy="50" r="2.6" fill="currentColor" stroke="none"/><circle cx="58" cy="50" r="2.6" fill="currentColor" stroke="none"/><path d="M50 68v4"/>',
+        BONE: '<g transform="rotate(45 50 50)" fill="currentColor" stroke="none"><rect x="28" y="42" width="44" height="16"/><circle cx="28" cy="42" r="10"/><circle cx="28" cy="58" r="10"/><circle cx="72" cy="42" r="10"/><circle cx="72" cy="58" r="10"/></g>',
+        BEE: '<ellipse cx="38" cy="34" rx="11" ry="7" transform="rotate(-25 38 34)"/><ellipse cx="62" cy="34" rx="11" ry="7" transform="rotate(25 62 34)"/><ellipse cx="50" cy="58" rx="21" ry="16"/><path d="M43 45q-3 13 0 26M57 45q3 13 0 26"/><path d="M71 58h9"/>',
+        HONEY: '<rect x="32" y="28" width="36" height="10" rx="4"/><path d="M36 38c-2 14-2 27 2 38a8 8 0 0 0 8 6h8a8 8 0 0 0 8-6c4-11 4-24 2-38"/><path d="M42 56h16M44 68h12"/>',
+        RABBIT: '<ellipse cx="39" cy="25" rx="7" ry="16"/><ellipse cx="61" cy="25" rx="7" ry="16"/><circle cx="50" cy="61" r="20"/><circle cx="43" cy="58" r="2.4" fill="currentColor" stroke="none"/><circle cx="57" cy="58" r="2.4" fill="currentColor" stroke="none"/><path d="M47 66h6M50 66v4"/>',
+        CARROT: '<path d="M51 38q0-14-9-20M51 38q8-13 19-14M51 38q-1-13 5-21"/><path d="M34 38h34q-4 30-17 42Q38 68 34 38z"/><path d="M43 53h10M46 65h8"/>',
+        MOUSE: '<circle cx="33" cy="35" r="9"/><circle cx="67" cy="35" r="9"/><circle cx="50" cy="57" r="22"/><circle cx="43" cy="53" r="2.4" fill="currentColor" stroke="none"/><circle cx="57" cy="53" r="2.4" fill="currentColor" stroke="none"/><ellipse cx="50" cy="63" rx="3.4" ry="2.4" fill="currentColor" stroke="none"/><path d="M32 62l-13-3M32 68l-13 2M68 62l13-3M68 68l13 2"/>',
+        CHEESE: '<path d="M16 68L84 38v30a6 6 0 0 1-6 6H22a6 6 0 0 1-6-6z"/><circle cx="57" cy="59" r="5"/><circle cx="39" cy="65" r="3.4"/><circle cx="71" cy="50" r="3"/>',
+        BIRD: '<circle cx="64" cy="35" r="11"/><path d="M74 33l13 3-12 5"/><ellipse cx="43" cy="59" rx="23" ry="16" transform="rotate(-14 43 59)"/><path d="M23 50L10 42M24 57l-14-2"/><path d="M36 55q10-7 19-1"/><path d="M42 75v9M55 75v9"/><circle cx="67" cy="33" r="2.2" fill="currentColor" stroke="none"/>',
+        NEST: '<ellipse cx="40" cy="43" rx="7" ry="9"/><ellipse cx="59" cy="43" rx="7" ry="9"/><path d="M20 52h60"/><path d="M25 52q5 23 25 23t25-23"/><path d="M31 61q9 5 19 0M35 69q7 4 15 0"/><path d="M22 52l-6-7M78 52l6-7"/>',
+        SUN: '<circle cx="50" cy="50" r="15"/><path d="M50 26V15M50 74v11M26 50H15M74 50h11M33 33l-8-8M67 67l8 8M67 33l8-8M33 67l-8 8"/>',
+        MOON: '<path d="M63 15a36 36 0 1 0 22 55A28 28 0 0 1 63 15z"/><path d="M72 26l1.8 4.6L78 32l-4.2 1.8L72 38l-1.8-4.2L66 32l4.2-1.4z" fill="currentColor" stroke="none"/>',
+        SOCK: '<path d="M37 15h24v31l14 12a12 12 0 0 1-16 17L40 59a12 12 0 0 1-3-15z"/><path d="M37 29h24"/>',
+        SHOE: '<path d="M14 66v-6q16-2 27-11l10-10q5 14 15 20q11 6 20 7v6a6 6 0 0 1-6 6H20a6 6 0 0 1-6-6z"/><path d="M14 66h72"/><path d="M45 43l7 6M52 37l7 6"/>',
+        HAMMER: '<g transform="rotate(-35 50 50)"><rect x="22" y="26" width="36" height="15" rx="3"/><path d="M58 26q13 2 13 8t-13 7"/><path d="M40 41v40"/></g>',
+        NAIL: '<path d="M37 24h26"/><path d="M46 24v36l4 18 4-18V24"/>',
+        BAT: '<g transform="rotate(35 50 50)"><path d="M43 12h14v46q0 7-7 7t-7-7z"/><path d="M42 72h16v7a6 6 0 0 1-16 0z"/></g>',
+        BALL: '<circle cx="50" cy="50" r="26"/><path d="M31 29q13 21 0 42M69 29q-13 21 0 42"/>',
+        SPOON: '<ellipse cx="50" cy="31" rx="13" ry="17"/><path d="M50 48v38"/>',
+        FORK: '<path d="M39 13v17q0 11 11 11t11-11V13"/><path d="M50 13v19"/><path d="M50 41v45"/>',
+        TREE: '<circle cx="50" cy="34" r="19"/><circle cx="33" cy="45" r="12"/><circle cx="67" cy="45" r="12"/><path d="M46 52v34h8V52"/><path d="M38 86h24"/>',
+        APPLE: '<path d="M50 39q-6-9-17-6Q20 36 21 53q1 16 10 25q6 6 13 2q3-1 6-1t6 1q7 4 13-2 9-9 10-25 1-17-12-20-11-3-17 6z"/><path d="M50 33q0-10 8-15"/><path d="M58 20q11-5 15 3-8 7-15-3z"/>',
+        COW: '<path d="M29 28q-9-5-6-15M71 28q9-5 6-15"/><ellipse cx="25" cy="39" rx="8" ry="6"/><ellipse cx="75" cy="39" rx="8" ry="6"/><rect x="30" y="25" width="40" height="36" rx="15"/><ellipse cx="50" cy="55" rx="14" ry="9"/><circle cx="41" cy="41" r="2.4" fill="currentColor" stroke="none"/><circle cx="59" cy="41" r="2.4" fill="currentColor" stroke="none"/><circle cx="45" cy="55" r="1.8" fill="currentColor" stroke="none"/><circle cx="55" cy="55" r="1.8" fill="currentColor" stroke="none"/>',
+        MILK: '<rect x="41" y="11" width="18" height="10" rx="3"/><path d="M44 21v10l-6 11v36a8 8 0 0 0 8 8h8a8 8 0 0 0 8-8V42l-6-11V21"/><path d="M38 57h24"/>',
+        CHICKEN: '<circle cx="61" cy="26" r="4.5"/><circle cx="69" cy="24" r="4.5"/><circle cx="76" cy="27" r="4"/><ellipse cx="45" cy="59" rx="24" ry="19"/><circle cx="65" cy="39" r="11"/><path d="M75 38l12 3-12 5z" fill="currentColor" stroke="none"/><path d="M23 48q-10-4-12-14M25 57q-10 0-15-7"/><path d="M35 57q10-8 20-2"/><path d="M41 78v8M55 78v8"/><circle cx="68" cy="37" r="2.2" fill="currentColor" stroke="none"/>',
+        EGG: '<path d="M50 17q17 19 17 37a17 17 0 0 1-34 0q0-18 17-37z"/>',
+        SPIDER: '<circle cx="50" cy="40" r="8"/><circle cx="50" cy="59" r="14"/><path d="M39 48L19 37M37 57H15M39 67l-19 11M61 48l19-11M63 57h22M61 67l19 11"/><circle cx="47" cy="39" r="1.8" fill="currentColor" stroke="none"/><circle cx="53" cy="39" r="1.8" fill="currentColor" stroke="none"/>',
+        WEB: '<path d="M50 50V13M50 50l32-19M50 50l32 19M50 50v37M50 50L18 69M50 50L18 31"/><path d="M50 31l17 10v18L50 69 33 59V41z"/><path d="M50 19l28 16v30L50 81 22 65V35z"/>',
+        PENCIL: '<g transform="rotate(45 50 50)"><path d="M42 10h16v54l-8 17-8-17z"/><path d="M42 55h16"/><path d="M46 71l4 10 4-10"/></g>',
+        PAPER: '<rect x="30" y="13" width="40" height="64" rx="3"/><path d="M39 29h22M39 43h22M39 57h14"/>',
+        CAR: '<path d="M14 67v-9a6 6 0 0 1 6-6h4l10-14a8 8 0 0 1 7-4h18a8 8 0 0 1 7 4l8 14h6a6 6 0 0 1 6 6v9"/><path d="M14 67h72"/><circle cx="31" cy="67" r="8"/><circle cx="69" cy="67" r="8"/><path d="M50 34v18M35 52h30"/>',
+        WHEEL: '<circle cx="50" cy="50" r="27"/><circle cx="50" cy="50" r="8"/><path d="M50 23v54M23 50h54M31 31l38 38M69 31L31 69"/>',
+        STAR: '<path d="M50 8l12 26 28 3-21 19 6 28L50 70 25 84l6-28L10 37l28-3z" fill="currentColor" stroke="none"/>',
+        CHECK: '<circle cx="50" cy="50" r="38"/><path d="M33 51l12 12 22-26"/>'
+      };
+
+      function icon(word, cls) {
+        return '<svg class="' + (cls || "") + '" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[word] || "") + "</svg>";
+      }
+
+      /* ---------------- the pairs ---------------- */
+      var ALL_PAIRS = [
+        ["CUP", "SAUCER"], ["KEY", "LOCK"], ["DOG", "BONE"], ["BEE", "HONEY"],
+        ["RABBIT", "CARROT"], ["MOUSE", "CHEESE"], ["BIRD", "NEST"], ["SUN", "MOON"],
+        ["SOCK", "SHOE"], ["HAMMER", "NAIL"], ["BAT", "BALL"], ["SPOON", "FORK"],
+        ["TREE", "APPLE"], ["COW", "MILK"], ["CHICKEN", "EGG"], ["SPIDER", "WEB"],
+        ["PENCIL", "PAPER"], ["CAR", "WHEEL"]
+      ];
+      var TOTAL_ROUNDS = 10;
+      /* Pairs grow slowly: 3, then 4, then 5. */
+      var PAIRS_PER_ROUND = [3, 3, 3, 4, 4, 4, 5, 5, 5, 5];
+      var PRAISE = ["Well done!", "That\u2019s right!", "Great job!", "You remembered!", "Lovely \u2014 that\u2019s the one!", "Wonderful!"];
+      var TRY_AGAIN = ["Not that one \u2014 try again.", "Almost! Try another one.", "That\u2019s okay. Try again."];
+
+      /* ---------------- sound: one soft chime, made on a tap ---------------- */
+      var audioCtx = null, masterGain = null;
+      function ensureAudio() {
+        try {
+          if (!audioCtx) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            audioCtx = new AC();
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = 0.45;
+            masterGain.connect(audioCtx.destination);
+          }
+          if (audioCtx.state === "suspended") audioCtx.resume();
+        } catch (e) { /* no sound is fine */ }
+      }
+      function tone(freq, delay, dur, vol) {
+        if (!audioCtx || !masterGain) return;
+        var t = audioCtx.currentTime + delay;
+        var osc = audioCtx.createOscillator();
+        var g = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = freq;
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(vol, t + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        osc.connect(g); g.connect(masterGain);
+        osc.start(t); osc.stop(t + dur + 0.05);
+      }
+      function chime() { tone(659.25, 0, 0.5, 0.5); tone(783.99, 0.12, 0.55, 0.45); tone(1046.5, 0.24, 0.7, 0.4); }
+      function softNo() { tone(233, 0, 0.3, 0.18); }
+
+      /* ---------------- helpers ---------------- */
+      function $(id) { return document.getElementById(id); }
+      function shuffle(a) {
+        var arr = a.slice();
+        for (var i = arr.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+        }
+        return arr;
+      }
+      function show(id) {
+        var screens = ["screen-start", "screen-learn", "screen-quiz", "screen-round", "screen-done"];
+        for (var i = 0; i < screens.length; i++) $(screens[i]).hidden = screens[i] !== id;
+      }
+      function pairCard(pair) {
+        return '<div class="pair-card">' +
+          '<div class="pair-side">' + icon(pair[0]) + '<span class="pair-word">' + pair[0] + "</span></div>" +
+          '<div class="pair-link"><span class="goes">goes with</span><span class="arrow">&rarr;</span></div>' +
+          '<div class="pair-side">' + icon(pair[1]) + '<span class="pair-word">' + pair[1] + "</span></div>" +
+          "</div>";
+      }
+
+      /* ---------------- game state ---------------- */
+      var round = 0;            /* 0..9 */
+      var deck = [];            /* shuffled queue of pairs */
+      var roundPairs = [];      /* pairs in this round */
+      var questions = [];       /* shuffled questions for this round */
+      var qIndex = 0;
+      var locked = false;
+
+      function buildDots() {
+        var html = "";
+        for (var i = 0; i < TOTAL_ROUNDS; i++) {
+          var cls = "dot";
+          if (i < round) cls += " done";
+          else if (i === round) cls += " now";
+          html += '<span class="' + cls + '"></span>';
+        }
+        $("dots").innerHTML = html;
+      }
+
+      function nextPairs(count) {
+        var picked = [];
+        while (picked.length < count) {
+          if (!deck.length) deck = shuffle(ALL_PAIRS);
+          var p = deck.pop();
+          if (picked.indexOf(p) === -1) picked.push(p);
+        }
+        return picked;
+      }
+
+      function startGame() {
+        ensureAudio();
+        round = 0;
+        deck = shuffle(ALL_PAIRS);
+        startRound();
+      }
+
+      function startRound() {
+        roundPairs = nextPairs(PAIRS_PER_ROUND[round]);
+        $("roundLabel").textContent = "Round " + (round + 1) + " of " + TOTAL_ROUNDS;
+        buildDots();
+        $("learnTitle").textContent = round === 0 ? "First, look at these pairs" : "Look at these pairs";
+        $("pairList").innerHTML = roundPairs.map(pairCard).join("");
+        show("screen-learn");
+      }
+
+      function startQuiz() {
+        ensureAudio();
+        /* Ask about each pair once; flip a coin for which word is shown. */
+        questions = shuffle(roundPairs).map(function (pair) {
+          var flip = Math.random() < 0.5;
+          return { prompt: flip ? pair[1] : pair[0], answer: flip ? pair[0] : pair[1], pair: pair };
+        });
+        qIndex = 0;
+        show("screen-quiz");
+        askQuestion();
+      }
+
+      function askQuestion() {
+        locked = false;
+        var q = questions[qIndex];
+        $("promptIcon").innerHTML = icon(q.prompt);
+        $("promptWord").textContent = q.prompt;
+        $("quizQuestion").textContent = "What goes with " + q.prompt + "?";
+        $("feedback").textContent = "";
+        $("feedback").className = "";
+
+        /* Choices: the right partner plus two other partners from this round,
+           taken from the same end of their pairs as the answer sits. */
+        var answerSide = q.pair[1] === q.answer ? 1 : 0;
+        var others = roundPairs.filter(function (pair) { return pair !== q.pair; })
+          .map(function (pair) { return pair[answerSide]; });
+        others = shuffle(others).slice(0, 2);
+        var choices = shuffle([q.answer].concat(others));
+
+        $("choices").innerHTML = choices.map(function (word) {
+          return '<button type="button" class="choice" data-word="' + word + '">' + icon(word) +
+            '<span class="choice-word">' + word + "</span></button>";
+        }).join("");
+
+        var btns = $("choices").querySelectorAll(".choice");
+        for (var i = 0; i < btns.length; i++) {
+          btns[i].addEventListener("click", onChoice);
+        }
+      }
+
+      function onChoice(ev) {
+        if (locked) return;
+        ensureAudio();
+        var btn = ev.currentTarget;
+        var word = btn.getAttribute("data-word");
+        var q = questions[qIndex];
+        if (word === q.answer) {
+          locked = true;
+          btn.classList.add("right", "pop");
+          btn.disabled = true;
+          $("feedback").textContent = PRAISE[Math.floor(Math.random() * PRAISE.length)];
+          $("feedback").className = "";
+          chime();
+          setTimeout(nextQuestion, 1500);
+        } else {
+          btn.classList.add("missed");
+          btn.disabled = true;
+          $("feedback").textContent = TRY_AGAIN[Math.floor(Math.random() * TRY_AGAIN.length)];
+          $("feedback").className = "try";
+          softNo();
+        }
+      }
+
+      function nextQuestion() {
+        qIndex++;
+        if (qIndex < questions.length) { askQuestion(); return; }
+        /* round complete */
+        round++;
+        buildDots();
+        if (round >= TOTAL_ROUNDS) {
+          $("roundLabel").textContent = "All done";
+          show("screen-done");
+          chime();
+          return;
+        }
+        $("roundDoneTitle").textContent = "Round " + round + " done!";
+        $("roundDoneText").textContent = "You remembered those pairs. Well done.";
+        $("btnNext").textContent = "Round " + (round + 1) + " \u2014 Next Pairs";
+        show("screen-round");
+      }
+
+      /* ---------------- wiring ---------------- */
+      $("examplePair").innerHTML = pairCard(["CUP", "SAUCER"]);
+      $("roundBadge").innerHTML = icon("CHECK");
+      $("finishStars").innerHTML = icon("STAR") + icon("STAR") + icon("STAR");
+      $("btnStart").addEventListener("click", startGame);
+      $("btnReady").addEventListener("click", startQuiz);
+      $("btnNext").addEventListener("click", function () { ensureAudio(); startRound(); });
+      $("btnAgain").addEventListener("click", startGame);
+      document.addEventListener("pointerdown", ensureAudio, { once: true });
+
+      /* ---------------- Charm frame scaling ---------------- */
+      function fitCharm() {
+        if (document.documentElement.dataset.hatchTarget !== "charm") return;
+        var s = Math.min(window.innerWidth, window.innerHeight) / 480;
+        $("frame").style.transform = "translate(-50%, -50%) scale(" + s + ")";
+      }
+      window.addEventListener("resize", fitCharm);
+      fitCharm();
+      if (document.documentElement.dataset.hatchTarget === "charm") {
+        document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+      }
+    </script>
+  </body>
+</html>

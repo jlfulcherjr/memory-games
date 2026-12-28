@@ -1,0 +1,764 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <script id="hatch-space-target">
+      (() => {
+        const params = new URLSearchParams(location.hash.slice(1));
+        const root = document.documentElement;
+        const target = params.get("hatch_target");
+        if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+        const widget = params.get("hatch_view") === "widget";
+        root.dataset.hatchView = widget ? "widget" : "app";
+        if (widget) {
+          root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+          root.dataset.hatchInstance = params.get("hatch_instance") || "";
+          const sizes = ["small", "medium", "large", "watch", "watch_round"];
+          root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+          const style = document.createElement("style");
+          style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+          document.head.prepend(style);
+        }
+      })();
+    </script>
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Memory True or False</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #e9f2ee;
+        --bg-soft: #dcebe3;
+        --card: #ffffff;
+        --card-border: #c4d8cd;
+        --ink: #17302a;
+        --ink-soft: #3d5a50;
+        --accent: #14684c;
+        --accent-ink: #ffffff;
+        --accent-soft: #d3ecdd;
+        --true-bg: #177a4c;
+        --true-bg-hover: #12663f;
+        --false-bg: #b3402a;
+        --false-bg-hover: #99351f;
+        --gold: #b57f12;
+        --gold-soft: #fdf0cd;
+        --dot: #b9cfc2;
+        --dot-done: #177a4c;
+        --dot-now: #b57f12;
+        --scene-sky: #dff0fb;
+        --shadow: 0 10px 30px rgba(23, 48, 42, 0.12);
+        --radius: 22px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0f1a16;
+          --bg-soft: #16261f;
+          --card: #1b2d26;
+          --card-border: #335144;
+          --ink: #eef7f1;
+          --ink-soft: #b9d2c4;
+          --accent: #4cc38a;
+          --accent-ink: #0c1f16;
+          --accent-soft: #1e4030;
+          --true-bg: #1f9d61;
+          --true-bg-hover: #27b873;
+          --false-bg: #d95f43;
+          --false-bg-hover: #e8705a;
+          --gold: #f2c14e;
+          --gold-soft: #3d3312;
+          --dot: #335144;
+          --dot-done: #2fbf7f;
+          --dot-now: #f2c14e;
+          --scene-sky: #17303f;
+          --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+        }
+      }
+
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        font-family: "Atkinson Hyperlegible", "Segoe UI", system-ui, -apple-system, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        min-height: 100vh;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+        -webkit-tap-highlight-color: transparent;
+      }
+      button {
+        font-family: inherit;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      button:focus-visible {
+        outline: 4px solid var(--gold);
+        outline-offset: 3px;
+      }
+
+      #app {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 20px 18px 40px;
+      }
+
+      /* ---------- Progress ---------- */
+      .progress-wrap {
+        text-align: center;
+        margin-bottom: 18px;
+      }
+      .round-label {
+        font-size: 1.35rem;
+        font-weight: 700;
+        color: var(--ink-soft);
+        margin: 0 0 10px;
+        letter-spacing: 0.01em;
+      }
+      .dots {
+        display: flex;
+        justify-content: center;
+        gap: 9px;
+        flex-wrap: wrap;
+      }
+      .dot {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: var(--dot);
+        border: 3px solid transparent;
+      }
+      .dot.done { background: var(--dot-done); }
+      .dot.now {
+        background: transparent;
+        border-color: var(--dot-now);
+        width: 24px;
+        height: 24px;
+        margin-top: -2px;
+      }
+
+      /* ---------- Cards & phases ---------- */
+      .phase { display: none; }
+      .phase.active { display: block; }
+      .card {
+        background: var(--card);
+        border: 2px solid var(--card-border);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        padding: 26px 22px 30px;
+        text-align: center;
+      }
+      .instruction {
+        font-size: 1.65rem;
+        line-height: 1.35;
+        font-weight: 700;
+        margin: 0 0 8px;
+      }
+      .instruction-sub {
+        font-size: 1.2rem;
+        line-height: 1.45;
+        color: var(--ink-soft);
+        margin: 0 0 20px;
+      }
+
+      /* ---------- Scene ---------- */
+      .scene {
+        border-radius: 18px;
+        background: var(--scene-sky);
+        border: 2px solid var(--card-border);
+        padding: 22px 14px 18px;
+        margin-bottom: 24px;
+      }
+      .scene-name {
+        font-size: 1.3rem;
+        font-weight: 700;
+        color: var(--ink-soft);
+        margin: 0 0 16px;
+      }
+      .scene-items {
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+      .thing {
+        width: 150px;
+        max-width: 30vw;
+      }
+      .thing-disc {
+        width: 104px;
+        height: 104px;
+        margin: 0 auto 10px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 58px;
+        line-height: 1;
+        background: #fdfdfa;
+        border: 4px solid rgba(0,0,0,0.14);
+      }
+      .thing-label {
+        font-size: 1.3rem;
+        font-weight: 700;
+        line-height: 1.25;
+      }
+      .thing-chip {
+        display: inline-block;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        border: 2px solid rgba(0,0,0,0.25);
+        vertical-align: -3px;
+        margin-right: 8px;
+      }
+      @media (max-width: 560px) {
+        .thing { width: 96px; }
+        .thing-disc { width: 78px; height: 78px; font-size: 44px; }
+        .thing-label { font-size: 1.08rem; }
+        .thing-chip { width: 16px; height: 16px; margin-right: 5px; }
+      }
+
+      /* ---------- Big buttons ---------- */
+      .big-btn {
+        display: block;
+        width: 100%;
+        max-width: 460px;
+        margin: 0 auto;
+        min-height: 88px;
+        padding: 18px 24px;
+        font-size: 1.8rem;
+        font-weight: 700;
+        border: none;
+        border-radius: 18px;
+        background: var(--accent);
+        color: var(--accent-ink);
+        box-shadow: 0 6px 0 rgba(0,0,0,0.18);
+      }
+      .big-btn:active { transform: translateY(3px); box-shadow: 0 3px 0 rgba(0,0,0,0.18); }
+
+      .answer-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        max-width: 620px;
+        margin: 0 auto;
+      }
+      @media (max-width: 480px) {
+        .answer-row { grid-template-columns: 1fr; }
+      }
+      .answer-btn {
+        min-height: 110px;
+        padding: 20px 12px;
+        font-size: 2.1rem;
+        font-weight: 700;
+        border: none;
+        border-radius: 20px;
+        color: #ffffff;
+        box-shadow: 0 6px 0 rgba(0,0,0,0.20);
+        letter-spacing: 0.01em;
+      }
+      .answer-btn:active { transform: translateY(3px); box-shadow: 0 3px 0 rgba(0,0,0,0.20); }
+      .answer-btn .answer-sub {
+        display: block;
+        font-size: 1.05rem;
+        font-weight: 400;
+        margin-top: 4px;
+        opacity: 0.92;
+      }
+      .btn-true { background: var(--true-bg); }
+      .btn-true:hover { background: var(--true-bg-hover); }
+      .btn-false { background: var(--false-bg); }
+      .btn-false:hover { background: var(--false-bg-hover); }
+
+      /* ---------- Sentence ---------- */
+      .sentence-box {
+        background: var(--bg-soft);
+        border-radius: 18px;
+        padding: 28px 20px;
+        margin-bottom: 26px;
+      }
+      .sentence {
+        font-size: 2.2rem;
+        line-height: 1.3;
+        font-weight: 700;
+        margin: 0;
+      }
+      .sentence-q {
+        font-size: 1.25rem;
+        color: var(--ink-soft);
+        margin: 12px 0 0;
+      }
+
+      /* ---------- Feedback ---------- */
+      .feedback-banner {
+        border-radius: 18px;
+        padding: 20px 18px;
+        margin-bottom: 22px;
+      }
+      .feedback-banner.good { background: var(--accent-soft); }
+      .feedback-banner.try { background: var(--gold-soft); }
+      .feedback-title {
+        font-size: 2rem;
+        font-weight: 700;
+        margin: 0 0 6px;
+        line-height: 1.25;
+      }
+      .feedback-text {
+        font-size: 1.3rem;
+        line-height: 1.45;
+        margin: 0;
+        color: var(--ink);
+      }
+      .live-note {
+        min-height: 2rem;
+        font-size: 1.25rem;
+        font-weight: 700;
+        margin: 16px 0 0;
+      }
+
+      /* ---------- Finish ---------- */
+      .finish-stars { font-size: 3rem; letter-spacing: 0.3em; margin: 6px 0 14px; }
+      .finish-title { font-size: 2.6rem; font-weight: 700; margin: 0 0 10px; line-height: 1.2; }
+      .finish-text { font-size: 1.4rem; line-height: 1.5; color: var(--ink-soft); margin: 0 auto 28px; max-width: 30em; }
+
+      @media (prefers-reduced-motion: no-preference) {
+        .phase.active { animation: fadeIn 0.35s ease; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+      }
+
+      /* ============================================================
+         Muse Charm — 480 x 480, never scrolls, big touch targets
+         ============================================================ */
+      html[data-hatch-target="charm"] { color-scheme: dark only; }
+      html[data-hatch-target="charm"] body {
+        background: #000000;
+        overflow: hidden;
+        padding-bottom: 0;
+      }
+      html[data-hatch-target="charm"] #app {
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        width: 480px;
+        height: 480px;
+        max-width: none;
+        margin: 0;
+        padding: 70px 62px 58px;
+        background: #10201a;
+        color: #eef7f1;
+        overflow: hidden;
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: manipulation;
+        display: flex;
+        flex-direction: column;
+      }
+      html[data-hatch-target="charm"] .progress-wrap { margin-bottom: 6px; flex: none; }
+      html[data-hatch-target="charm"] .round-label { font-size: 15px; margin-bottom: 4px; color: #b9d2c4; }
+      html[data-hatch-target="charm"] .dots { gap: 6px; }
+      html[data-hatch-target="charm"] .dot { width: 11px; height: 11px; border-width: 2px; }
+      html[data-hatch-target="charm"] .dot.now { width: 14px; height: 14px; margin-top: -2px; }
+      html[data-hatch-target="charm"] .card {
+        background: transparent;
+        border: none;
+        box-shadow: none;
+        padding: 4px 0 0;
+        flex: 1;
+        display: none;
+        flex-direction: column;
+        justify-content: flex-start;
+      }
+      html[data-hatch-target="charm"] .card.active { display: flex; }
+      html[data-hatch-target="charm"] .instruction { font-size: 23px; margin-bottom: 2px; }
+      html[data-hatch-target="charm"] .instruction-sub { font-size: 17px; margin-bottom: 6px; color: #b9d2c4; }
+      html[data-hatch-target="charm"] #phaseAsk .instruction-sub { display: none; }
+      html[data-hatch-target="charm"] .scene {
+        background: #17382c;
+        border-color: #335144;
+        padding: 8px 6px 4px;
+        margin-bottom: 10px;
+      }
+      html[data-hatch-target="charm"] .scene-name { font-size: 16px; margin-bottom: 5px; color: #b9d2c4; }
+      html[data-hatch-target="charm"] .scene-items { gap: 8px; flex-wrap: nowrap; }
+      html[data-hatch-target="charm"] .thing { width: 108px; max-width: none; }
+      html[data-hatch-target="charm"] .thing-disc { width: 48px; height: 48px; font-size: 30px; margin-bottom: 4px; border-width: 3px; }
+      html[data-hatch-target="charm"] .thing-label { font-size: 15px; }
+      html[data-hatch-target="charm"] .thing-chip { display: none; }
+      html[data-hatch-target="charm"] .live-note { min-height: 0; margin-top: 6px; font-size: 15px; }
+      html[data-hatch-target="charm"] .big-btn {
+        min-height: 96px;
+        font-size: 26px;
+        border-radius: 16px;
+        margin-top: auto;
+      }
+      html[data-hatch-target="charm"] .sentence-box {
+        background: #17382c;
+        padding: 12px 10px;
+        margin-bottom: 10px;
+      }
+      html[data-hatch-target="charm"] .sentence { font-size: 24px; }
+      html[data-hatch-target="charm"] .sentence-q { font-size: 15px; margin-top: 4px; color: #b9d2c4; }
+      html[data-hatch-target="charm"] .answer-row { grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; margin-top: auto; }
+      html[data-hatch-target="charm"] .answer-btn { min-height: 96px; font-size: 24px; padding: 8px 6px; }
+      html[data-hatch-target="charm"] .answer-btn .answer-sub { font-size: 13px; }
+      html[data-hatch-target="charm"] .feedback-banner { padding: 10px 10px; margin-bottom: 8px; }
+      html[data-hatch-target="charm"] .feedback-banner.good { background: #1e4030; }
+      html[data-hatch-target="charm"] .feedback-banner.try { background: #3d3312; }
+      html[data-hatch-target="charm"] .feedback-title { font-size: 22px; }
+      html[data-hatch-target="charm"] .feedback-text { font-size: 16px; }
+      html[data-hatch-target="charm"] .finish-stars { font-size: 34px; margin: 2px 0 8px; }
+      html[data-hatch-target="charm"] .finish-title { font-size: 34px; }
+      html[data-hatch-target="charm"] .finish-text { font-size: 18px; margin-bottom: 14px; color: #b9d2c4; }
+    </style>
+  </head>
+  <body>
+    <main id="app">
+
+      <div class="progress-wrap" id="progressWrap">
+        <p class="round-label" id="roundLabel">Round 1 of 10</p>
+        <div class="dots" id="dots" aria-hidden="true"></div>
+      </div>
+
+      <!-- LOOK -->
+      <section class="card phase active" id="phaseLook" aria-label="Look at the picture">
+        <p class="instruction">Look at the picture.</p>
+        <p class="instruction-sub">Take all the time you want. There is no hurry.</p>
+        <div class="scene" id="sceneLook"></div>
+        <button class="big-btn" id="readyBtn" type="button">I am ready</button>
+      </section>
+
+      <!-- QUESTION -->
+      <section class="card phase" id="phaseAsk" aria-label="Answer the sentence">
+        <p class="instruction">Is this sentence true?</p>
+        <p class="instruction-sub">Think back to the picture you just saw.</p>
+        <div class="sentence-box">
+          <p class="sentence" id="sentenceText"></p>
+          <p class="sentence-q">Tap TRUE if it is right. Tap NOT TRUE if it is wrong.</p>
+        </div>
+        <div class="answer-row">
+          <button class="answer-btn btn-true" id="trueBtn" type="button">TRUE<span class="answer-sub">It is right</span></button>
+          <button class="answer-btn btn-false" id="falseBtn" type="button">NOT TRUE<span class="answer-sub">It is wrong</span></button>
+        </div>
+        <p class="live-note" id="askNote" aria-live="polite"></p>
+      </section>
+
+      <!-- FEEDBACK (scene shown again) -->
+      <section class="card phase" id="phaseFeedback" aria-label="See the picture again">
+        <div class="feedback-banner" id="feedbackBanner">
+          <p class="feedback-title" id="feedbackTitle"></p>
+          <p class="feedback-text" id="feedbackText"></p>
+        </div>
+        <div class="scene" id="sceneFeedback"></div>
+        <button class="big-btn" id="feedbackBtn" type="button">Next</button>
+      </section>
+
+      <!-- FINISH -->
+      <section class="card phase" id="phaseFinish" aria-label="All done">
+        <div class="finish-stars" aria-hidden="true">⭐⭐⭐</div>
+        <p class="finish-title">Well done!</p>
+        <p class="finish-text">You finished all 10 rounds. You looked carefully and remembered well. Give yourself a pat on the back.</p>
+        <button class="big-btn" id="againBtn" type="button">Play Again</button>
+      </section>
+
+    </main>
+
+    <script>
+      "use strict";
+
+      /* Each round: a simple scene of three big labeled things,
+         and one plain sentence that is true or not true about it. */
+      var ROUNDS = [
+        {
+          sceneName: "At Home",
+          items: [
+            { emoji: "🐈‍⬛", color: "#3a3a3a", label: "Black Cat" },
+            { emoji: "🐷", color: "#f2a7bb", label: "Pink Pig" },
+            { emoji: "🦢", color: "#f4f4f0", label: "White Swan" }
+          ],
+          sentence: "The cat was black.",
+          isTrue: true,
+          fact: "The cat was black, just like the sentence said."
+        },
+        {
+          sceneName: "The Fruit Bowl",
+          items: [
+            { emoji: "🍎", color: "#d93b30", label: "Red Apple" },
+            { emoji: "🍌", color: "#f6cf3f", label: "Yellow Banana" },
+            { emoji: "🍐", color: "#58a447", label: "Green Pear" }
+          ],
+          sentence: "The banana was purple.",
+          isTrue: false,
+          fact: "The banana was yellow, not purple."
+        },
+        {
+          sceneName: "In the Garden",
+          items: [
+            { emoji: "🍓", color: "#d93b30", label: "Red Strawberry" },
+            { emoji: "🐦", color: "#4a90d9", label: "Blue Bird" },
+            { emoji: "🌻", color: "#f6cf3f", label: "Yellow Flower" }
+          ],
+          sentence: "The bird was blue.",
+          isTrue: true,
+          fact: "The bird was blue, just like the sentence said."
+        },
+        {
+          sceneName: "The Fruit Basket",
+          items: [
+            { emoji: "🫐", color: "#4a5fd9", label: "Blue Berries" },
+            { emoji: "🍊", color: "#f08c1e", label: "Orange Orange" },
+            { emoji: "🍇", color: "#9b6dd6", label: "Purple Grapes" }
+          ],
+          sentence: "The berries were blue.",
+          isTrue: true,
+          fact: "The berries were blue, just like the sentence said."
+        },
+        {
+          sceneName: "On the Farm",
+          items: [
+            { emoji: "🐷", color: "#f2a7bb", label: "Pink Pig" },
+            { emoji: "🐴", color: "#a9743f", label: "Brown Horse" },
+            { emoji: "🐥", color: "#f6cf3f", label: "Yellow Chick" }
+          ],
+          sentence: "The pig was white.",
+          isTrue: false,
+          fact: "The pig was pink, not white."
+        },
+        {
+          sceneName: "In the Sea",
+          items: [
+            { emoji: "🦀", color: "#d93b30", label: "Red Crab" },
+            { emoji: "🐙", color: "#f2a7bb", label: "Pink Octopus" },
+            { emoji: "🐬", color: "#4a90d9", label: "Blue Dolphin" }
+          ],
+          sentence: "The crab was red.",
+          isTrue: true,
+          fact: "The crab was red, just like the sentence said."
+        },
+        {
+          sceneName: "In the Park",
+          items: [
+            { emoji: "🌳", color: "#58a447", label: "Green Tree" },
+            { emoji: "🔴", color: "#d93b30", label: "Red Ball" },
+            { emoji: "🪑", color: "#a9743f", label: "Brown Bench" }
+          ],
+          sentence: "The ball was yellow.",
+          isTrue: false,
+          fact: "The ball was red, not yellow."
+        },
+        {
+          sceneName: "In the Sky",
+          items: [
+            { emoji: "🌙", color: "#f6cf3f", label: "Yellow Moon" },
+            { emoji: "☁️", color: "#f4f4f0", label: "White Cloud" },
+            { emoji: "⭐", color: "#f6cf3f", label: "Yellow Star" }
+          ],
+          sentence: "The moon was yellow.",
+          isTrue: true,
+          fact: "The moon was yellow, just like the sentence said."
+        },
+        {
+          sceneName: "On the Road",
+          items: [
+            { emoji: "🚗", color: "#d93b30", label: "Red Car" },
+            { emoji: "🚌", color: "#f6cf3f", label: "Yellow Bus" },
+            { emoji: "🚙", color: "#4a90d9", label: "Blue Car" }
+          ],
+          sentence: "The bus was green.",
+          isTrue: false,
+          fact: "The bus was yellow, not green."
+        },
+        {
+          sceneName: "Animal Friends",
+          items: [
+            { emoji: "🐘", color: "#9aa3a8", label: "Grey Elephant" },
+            { emoji: "🦩", color: "#f2a7bb", label: "Pink Flamingo" },
+            { emoji: "🐸", color: "#58a447", label: "Green Frog" }
+          ],
+          sentence: "The elephant was pink.",
+          isTrue: false,
+          fact: "The elephant was grey, not pink. The flamingo was pink."
+        }
+      ];
+
+      var PRAISE = [
+        "That's right! Well done.",
+        "Yes! You remembered.",
+        "Correct! Great job.",
+        "That's right! Good remembering.",
+        "Yes, that's it! Well done."
+      ];
+
+      var round = 0;
+      var audioCtx = null;
+      var masterGain = null;
+
+      var el = {
+        progressWrap: document.getElementById("progressWrap"),
+        roundLabel: document.getElementById("roundLabel"),
+        dots: document.getElementById("dots"),
+        look: document.getElementById("phaseLook"),
+        ask: document.getElementById("phaseAsk"),
+        feedback: document.getElementById("phaseFeedback"),
+        finish: document.getElementById("phaseFinish"),
+        sceneLook: document.getElementById("sceneLook"),
+        sceneFeedback: document.getElementById("sceneFeedback"),
+        sentenceText: document.getElementById("sentenceText"),
+        askNote: document.getElementById("askNote"),
+        feedbackBanner: document.getElementById("feedbackBanner"),
+        feedbackTitle: document.getElementById("feedbackTitle"),
+        feedbackText: document.getElementById("feedbackText"),
+        feedbackBtn: document.getElementById("feedbackBtn"),
+        readyBtn: document.getElementById("readyBtn"),
+        trueBtn: document.getElementById("trueBtn"),
+        falseBtn: document.getElementById("falseBtn"),
+        againBtn: document.getElementById("againBtn")
+      };
+
+      /* Build the progress dots once. */
+      for (var d = 0; d < ROUNDS.length; d++) {
+        var dot = document.createElement("span");
+        dot.className = "dot";
+        el.dots.appendChild(dot);
+      }
+
+      function sceneHTML(data) {
+        var html = '<p class="scene-name">' + data.sceneName + "</p>" + '<div class="scene-items">';
+        for (var i = 0; i < data.items.length; i++) {
+          var item = data.items[i];
+          html +=
+            '<div class="thing">' +
+              '<div class="thing-disc">' + item.emoji + "</div>" +
+              '<div class="thing-label"><span class="thing-chip" style="background:' + item.color + '"></span>' + item.label + "</div>" +
+            "</div>";
+        }
+        html += "</div>";
+        return html;
+      }
+
+      function showPhase(name) {
+        var phases = { look: el.look, ask: el.ask, feedback: el.feedback, finish: el.finish };
+        for (var key in phases) {
+          if (key === name) phases[key].classList.add("active");
+          else phases[key].classList.remove("active");
+        }
+      }
+
+      function updateProgress() {
+        el.roundLabel.textContent = "Round " + (round + 1) + " of " + ROUNDS.length;
+        var dots = el.dots.children;
+        for (var i = 0; i < dots.length; i++) {
+          dots[i].className = "dot" + (i < round ? " done" : i === round ? " now" : "");
+        }
+      }
+
+      function startRound() {
+        var data = ROUNDS[round];
+        updateProgress();
+        el.sceneLook.innerHTML = sceneHTML(data);
+        el.askNote.textContent = "";
+        showPhase("look");
+        el.readyBtn.focus({ preventScroll: true });
+      }
+
+      function softChime() {
+        try {
+          if (!audioCtx) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            audioCtx = new AC();
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = 0.45;
+            masterGain.connect(audioCtx.destination);
+          }
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          var notes = [659.25, 783.99, 1046.5];
+          for (var i = 0; i < notes.length; i++) {
+            var osc = audioCtx.createOscillator();
+            var gain = audioCtx.createGain();
+            osc.type = "sine";
+            osc.frequency.value = notes[i];
+            var t = audioCtx.currentTime + i * 0.16;
+            gain.gain.setValueAtTime(0.0001, t);
+            gain.gain.exponentialRampToValueAtTime(0.5, t + 0.04);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+            osc.connect(gain);
+            gain.connect(masterGain);
+            osc.start(t);
+            osc.stop(t + 0.75);
+          }
+        } catch (e) { /* Sound is a bonus; the game works without it. */ }
+      }
+
+      function answer(saidTrue) {
+        var data = ROUNDS[round];
+        var correct = saidTrue === data.isTrue;
+        el.sceneFeedback.innerHTML = sceneHTML(data);
+        if (correct) {
+          softChime();
+          el.feedbackBanner.className = "feedback-banner good";
+          el.feedbackTitle.textContent = PRAISE[round % PRAISE.length];
+          el.feedbackText.textContent = data.fact + " Look — here is the picture again.";
+          el.feedbackBtn.textContent = round === ROUNDS.length - 1 ? "See how I did" : "Next";
+          el.feedbackBtn.onclick = nextRound;
+        } else {
+          el.feedbackBanner.className = "feedback-banner try";
+          el.feedbackTitle.textContent = "Good try — not quite.";
+          el.feedbackText.textContent = data.fact + " Look at the picture, then try the sentence once more.";
+          el.feedbackBtn.textContent = "Try again";
+          el.feedbackBtn.onclick = function () {
+            el.askNote.textContent = "Have another go — you can do it.";
+            showPhase("ask");
+            el.trueBtn.focus({ preventScroll: true });
+          };
+        }
+        showPhase("feedback");
+        el.feedbackBtn.focus({ preventScroll: true });
+      }
+
+      function nextRound() {
+        round++;
+        if (round >= ROUNDS.length) {
+          var dots = el.dots.children;
+          for (var i = 0; i < dots.length; i++) dots[i].className = "dot done";
+          el.roundLabel.textContent = "All 10 rounds finished";
+          showPhase("finish");
+          softChime();
+          el.againBtn.focus({ preventScroll: true });
+        } else {
+          startRound();
+        }
+      }
+
+      el.readyBtn.addEventListener("click", function () {
+        el.sentenceText.textContent = "\u201C" + ROUNDS[round].sentence + "\u201D";
+        el.askNote.textContent = "";
+        showPhase("ask");
+        el.trueBtn.focus({ preventScroll: true });
+      });
+      el.trueBtn.addEventListener("click", function () { answer(true); });
+      el.falseBtn.addEventListener("click", function () { answer(false); });
+      el.againBtn.addEventListener("click", function () {
+        round = 0;
+        startRound();
+      });
+
+      /* Charm: scale the fixed 480 x 480 frame to fit the screen. */
+      function fitCharm() {
+        if (document.documentElement.dataset.hatchTarget !== "charm") return;
+        var app = document.getElementById("app");
+        var s = Math.min(1, Math.min(window.innerWidth, window.innerHeight) / 480);
+        app.style.transform = "translate(-50%, -50%) scale(" + s + ")";
+      }
+      window.addEventListener("resize", fitCharm);
+      window.addEventListener("contextmenu", function (e) {
+        if (document.documentElement.dataset.hatchTarget === "charm") e.preventDefault();
+      });
+
+      fitCharm();
+      startRound();
+    </script>
+  </body>
+</html>

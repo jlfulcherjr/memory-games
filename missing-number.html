@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Missing Number</title>
+<script id="hatch-space-target">
+    (() => {
+      const params = new URLSearchParams(location.hash.slice(1));
+      const root = document.documentElement;
+      const target = params.get("hatch_target");
+      if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+      const widget = params.get("hatch_view") === "widget";
+      root.dataset.hatchView = widget ? "widget" : "app";
+      if (widget) {
+        root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+        root.dataset.hatchInstance = params.get("hatch_instance") || "";
+        const sizes = ["small", "medium", "large", "watch", "watch_round"];
+        root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+        const style = document.createElement("style");
+        style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+        document.head.prepend(style);
+      }
+    })();
+  </script>
+<style>
+  :root{
+    --bg:#eef3f7;
+    --card:#ffffff;
+    --card-border:#d6e2ec;
+    --text:#132334;
+    --muted:#4a6175;
+    --tile-bg:#ffffff;
+    --tile-border:#1e4a6b;
+    --tile-text:#132334;
+    --missing-bg:#fff3c4;
+    --missing-border:#b77900;
+    --missing-text:#7a5200;
+    --choice-bg:#ffffff;
+    --choice-border:#1e4a6b;
+    --choice-text:#132334;
+    --choice-hover:#e6f0f8;
+    --primary:#166534;
+    --primary-bg:#dcfce7;
+    --primary-border:#166534;
+    --accent:#0f766e;
+    --success-bg:#dcfce7;
+    --success-text:#14532d;
+    --success-border:#16a34a;
+    --dot:#cbdbe8;
+    --dot-active:#0f766e;
+    --dot-done:#16a34a;
+    --shadow:0 4px 18px rgba(19,35,52,.08);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0d1824;
+      --card:#162636;
+      --card-border:#2a435c;
+      --text:#f2f7fb;
+      --muted:#b8ccdc;
+      --tile-bg:#1c344d;
+      --tile-border:#7fb0d6;
+      --tile-text:#ffffff;
+      --missing-bg:#3d2f00;
+      --missing-border:#facc15;
+      --missing-text:#fde68a;
+      --choice-bg:#1c344d;
+      --choice-border:#7fb0d6;
+      --choice-text:#ffffff;
+      --choice-hover:#24425f;
+      --primary:#4ade80;
+      --primary-bg:#052e16;
+      --primary-border:#4ade80;
+      --accent:#2dd4bf;
+      --success-bg:#052e16;
+      --success-text:#bbf7d0;
+      --success-border:#4ade80;
+      --dot:#2a435c;
+      --dot-active:#2dd4bf;
+      --dot-done:#4ade80;
+      --shadow:0 4px 18px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family: ui-rounded, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+    -webkit-tap-highlight-color: transparent;
+  }
+  button{min-height:44px}
+  .wrap{
+    max-width:760px;
+    margin:0 auto;
+    padding:20px 18px 28px;
+  }
+  .top{
+    text-align:center;
+    padding:6px 0 4px;
+  }
+  h1{
+    font-size:38px;
+    line-height:1;
+    margin:0;
+    letter-spacing:-.02em;
+    font-weight:900;
+  }
+  .subtitle{
+    font-size:21px;
+    line-height:1.35;
+    color:var(--muted);
+    margin:10px auto 0;
+    max-width:520px;
+  }
+  .dots{
+    display:flex;
+    justify-content:center;
+    gap:9px;
+    margin:18px 0 6px;
+    flex-wrap:wrap;
+  }
+  .dot{
+    width:16px;height:16px;border-radius:999px;
+    background:var(--dot);
+    border:2px solid transparent;
+  }
+  .dot.current{background:var(--dot-active); transform:scale(1.25); border-color:var(--card)}
+  .dot.done{background:var(--dot-done)}
+  .round-label{
+    text-align:center;
+    font-size:18px;
+    font-weight:700;
+    color:var(--muted);
+    margin:6px 0 14px;
+    letter-spacing:.02em;
+  }
+  .step-label{
+    text-align:center;
+    font-size:17px;
+    font-weight:700;
+    color:var(--accent);
+    margin:-6px 0 12px;
+    min-height:24px;
+  }
+  .card{
+    background:var(--card);
+    border:2px solid var(--card-border);
+    border-radius:24px;
+    box-shadow:var(--shadow);
+    padding:22px 18px 20px;
+  }
+  .sequence{
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:center;
+    gap:10px;
+    margin:4px 0 8px;
+  }
+  .tile{
+    width:72px;height:84px;
+    display:flex;align-items:center;justify-content:center;
+    background:var(--tile-bg);
+    border:3px solid var(--tile-border);
+    border-radius:18px;
+    font-size:40px;
+    font-weight:900;
+    color:var(--tile-text);
+    line-height:1;
+  }
+  .tile.missing{
+    background:var(--missing-bg);
+    border-color:var(--missing-border);
+    border-style:dashed;
+    color:var(--missing-text);
+    font-size:42px;
+  }
+  .tile.filled{
+    background:var(--success-bg);
+    border-color:var(--success-border);
+    border-style:solid;
+    color:var(--success-text);
+    animation:pop .35s ease;
+  }
+  @keyframes pop{0%{transform:scale(.85)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
+  @media (prefers-reduced-motion: reduce){ .tile.filled{animation:none} }
+
+  .question{
+    text-align:center;
+    font-size:24px;
+    font-weight:800;
+    margin:18px 0 14px;
+    line-height:1.25;
+  }
+  .choices{
+    display:grid;
+    grid-template-columns:1fr 1fr 1fr;
+    gap:14px;
+  }
+  .choice{
+    height:96px;
+    border-radius:20px;
+    border:3px solid var(--choice-border);
+    background:var(--choice-bg);
+    color:var(--choice-text);
+    font-size:44px;
+    font-weight:900;
+    cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    transition:background .15s, transform .1s;
+    touch-action:manipulation;
+    user-select:none;
+  }
+  .choice:hover{background:var(--choice-hover)}
+  .choice:active{transform:scale(.97)}
+  .choice:disabled{cursor:default}
+  .choice.wrong{
+    opacity:.38;
+    text-decoration:line-through;
+    text-decoration-thickness:3px;
+  }
+  .choice.correct{
+    background:var(--success-bg);
+    border-color:var(--success-border);
+    color:var(--success-text);
+  }
+  .feedback{
+    min-height:42px;
+    text-align:center;
+    font-size:22px;
+    font-weight:800;
+    line-height:1.3;
+    margin:16px 4px 4px;
+  }
+  .feedback.good{color:var(--success-text)}
+  .feedback.try{color:var(--muted); font-weight:700}
+  .next-area{
+    display:flex;justify-content:center;margin-top:10px;min-height:64px;
+  }
+  .next-btn, .play-again-btn{
+    min-width:220px;
+    height:64px;
+    padding:0 28px;
+    border-radius:999px;
+    border:3px solid var(--primary-border);
+    background:var(--primary-bg);
+    color:var(--primary);
+    font-size:24px;
+    font-weight:900;
+    cursor:pointer;
+    display:none;
+    align-items:center;justify-content:center;
+    touch-action:manipulation;
+  }
+  .next-btn.show{display:flex}
+  .next-btn:hover, .play-again-btn:hover{filter:brightness(1.03)}
+
+  /* Finish */
+  .finish{
+    display:none;
+    text-align:center;
+    padding:10px 6px 6px;
+  }
+  .finish.show{display:block}
+  .finish-emoji{
+    font-size:64px;line-height:1;margin:6px 0 8px;
+  }
+  .finish h2{
+    font-size:42px;margin:0;line-height:1;font-weight:900;letter-spacing:-.02em;
+  }
+  .finish p{
+    font-size:22px;line-height:1.4;color:var(--muted);margin:14px auto 22px;max-width:440px;
+  }
+  .play-again-btn{display:inline-flex;min-width:260px;height:72px;font-size:26px}
+  .game-area.hidden{display:none}
+
+  @media (max-width:520px){
+    .wrap{padding:16px 14px 24px}
+    h1{font-size:34px}
+    .subtitle{font-size:19px}
+    .sequence{gap:7px}
+    .tile{width:48px;height:62px;font-size:30px;border-radius:14px;border-width:2px}
+    .tile.missing{font-size:32px}
+    .choices{gap:10px}
+    .choice{height:92px;font-size:38px;border-radius:18px}
+    .question{font-size:22px}
+    .card{padding:18px 12px 16px;border-radius:20px}
+  }
+  @media (min-width:700px){
+    .tile{width:78px;height:92px;font-size:44px}
+    .choice{height:108px;font-size:48px}
+  }
+
+  /* ===== CHARM 480x480 ===== */
+  html[data-hatch-target="charm"]{
+    color-scheme: dark only;
+  }
+  html[data-hatch-target="charm"] body{
+    background:#000;
+    overflow:hidden;
+    touch-action:manipulation;
+    user-select:none;
+  }
+  html[data-hatch-target="charm"] .wrap{
+    width:480px;height:480px;max-width:480px;
+    position:fixed;left:50%;top:50%;
+    padding:0;
+    overflow:hidden;
+    background:#0d1824;
+    color:#f2f7fb;
+    /* transform set by JS */
+  }
+  html[data-hatch-target="charm"] .inner{
+    width:480px;height:480px;
+    padding:70px 48px 18px; /* top clears camera 0-64, sides keep safe box 48-432 */
+    display:flex;flex-direction:column;align-items:center;
+  }
+  html[data-hatch-target="charm"] h1{font-size:28px;color:#fff}
+  html[data-hatch-target="charm"] .subtitle{display:none}
+  html[data-hatch-target="charm"] .dots{margin:10px 0 4px;gap:6px}
+  html[data-hatch-target="charm"] .dot{width:11px;height:11px}
+  html[data-hatch-target="charm"] .round-label{font-size:15px;margin:2px 0 6px;color:#b8ccdc}
+  html[data-hatch-target="charm"] .step-label{font-size:14px;margin:0 0 6px;min-height:18px}
+  html[data-hatch-target="charm"] .card{
+    background:transparent;border:none;box-shadow:none;padding:0;width:100%;
+  }
+  html[data-hatch-target="charm"] .sequence{gap:6px;margin:2px 0 4px}
+  html[data-hatch-target="charm"] .tile{
+    width:52px;height:58px;font-size:28px;border-radius:12px;
+    background:#1c344d;border-color:#7fb0d6;color:#fff;border-width:2px;
+  }
+  html[data-hatch-target="charm"] .tile.missing{background:#3d2f00;border-color:#facc15;color:#fde68a}
+  html[data-hatch-target="charm"] .tile.filled{background:#052e16;border-color:#4ade80;color:#bbf7d0}
+  html[data-hatch-target="charm"] .question{font-size:19px;margin:8px 0 8px;color:#fff}
+  html[data-hatch-target="charm"] .choices{gap:10px}
+  html[data-hatch-target="charm"] .choice{
+    height:96px;font-size:36px;border-radius:16px;
+    background:#1c344d;border-color:#7fb0d6;color:#fff;border-width:2px;
+  }
+  html[data-hatch-target="charm"] .choice.correct{background:#052e16;border-color:#4ade80;color:#bbf7d0}
+  html[data-hatch-target="charm"] .feedback{font-size:18px;min-height:28px;margin:8px 0 0}
+  html[data-hatch-target="charm"] .next-area{min-height:52px;margin-top:6px}
+  html[data-hatch-target="charm"] .next-btn{height:52px;min-width:180px;font-size:20px;background:#052e16;border-color:#4ade80;color:#4ade80}
+  html[data-hatch-target="charm"] .finish h2{font-size:34px;color:#fff}
+  html[data-hatch-target="charm"] .finish p{font-size:18px;color:#b8ccdc}
+  html[data-hatch-target="charm"] .play-again-btn{height:64px;min-width:220px;font-size:22px;background:#052e16;border-color:#4ade80;color:#4ade80}
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <div class="inner">
+    <div class="top">
+      <h1>Missing Number</h1>
+      <p class="subtitle">Look at the numbers. One is missing.<br>Tap the missing number below.</p>
+    </div>
+
+    <div class="dots" id="dots" aria-label="Progress"></div>
+    <div class="round-label" id="roundLabel">Round 1 of 10</div>
+    <div class="step-label" id="stepLabel"></div>
+
+    <div class="game-area" id="gameArea">
+      <div class="card">
+        <div class="sequence" id="sequence" aria-live="polite"></div>
+        <div class="question">Which number is missing?</div>
+        <div class="choices" id="choices"></div>
+        <div class="feedback" id="feedback" aria-live="polite"></div>
+        <div class="next-area">
+          <button class="next-btn" id="nextBtn" type="button">Next →</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="finish" id="finish">
+      <div class="finish-emoji" aria-hidden="true">⭐</div>
+      <h2>Well done!</h2>
+      <p>You finished all 10 rounds.<br>Great counting!</p>
+      <button class="play-again-btn" id="playAgainBtn" type="button">↻ &nbsp;Play Again</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var configs = [
+    {start:1, end:6, step:1, label:""},
+    {start:1, end:6, step:1, label:""},
+    {start:1, end:7, step:1, label:""},
+    {start:1, end:8, step:1, label:""},
+    {start:1, end:9, step:1, label:""},
+    {start:1, end:10, step:1, label:""},
+    {start:1, end:11, step:1, label:""},
+    {start:1, end:12, step:1, label:""},
+    {start:2, end:12, step:2, label:"Count by twos"},
+    {start:1, end:13, step:2, label:"Count by twos"}
+  ];
+  var praises = ["Great job!", "Well done!", "You got it!", "Perfect!", "Wonderful!", "Exactly right!"];
+  var tries = ["Try again — you can do it.", "Almost — try again.", "Good try — try another one.", "Take your time — try again."];
+
+  var roundIndex = 0;
+  var rounds = [];
+  var current = null;
+  var solved = false;
+  var audioCtx = null;
+  var masterGain = null;
+
+  var dotsEl = document.getElementById('dots');
+  var roundLabel = document.getElementById('roundLabel');
+  var stepLabel = document.getElementById('stepLabel');
+  var seqEl = document.getElementById('sequence');
+  var choicesEl = document.getElementById('choices');
+  var feedbackEl = document.getElementById('feedback');
+  var nextBtn = document.getElementById('nextBtn');
+  var gameArea = document.getElementById('gameArea');
+  var finishEl = document.getElementById('finish');
+  var playAgainBtn = document.getElementById('playAgainBtn');
+  var wrap = document.getElementById('wrap');
+
+  function shuffle(a){
+    for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; }
+    return a;
+  }
+  function buildRounds(){
+    rounds = configs.map(function(cfg){
+      var seq=[];
+      for(var n=cfg.start; n<=cfg.end; n+=cfg.step) seq.push(n);
+      // missing in the middle so there are clues on both sides — gentler
+      var mi = 1 + Math.floor(Math.random()*(seq.length-2));
+      var answer = seq[mi];
+      // Wrong choices must never be a number already shown in the row —
+      // otherwise the player can just copy it. Use nearby numbers that
+      // are NOT displayed: just past the end of the row, just before the
+      // start, or (when counting by twos) the numbers in between.
+      var displayed = {};
+      seq.forEach(function(n, idx){ if(idx!==mi) displayed[n]=true; });
+      var pool = [];
+      var hi = cfg.end + 8;
+      for(var cand2=1; cand2<=hi; cand2++){
+        if(cand2!==answer && !displayed[cand2]) pool.push(cand2);
+      }
+      pool.sort(function(a,b){ return Math.abs(a-answer)-Math.abs(b-answer); });
+      var near = pool.slice(0,4);
+      shuffle(near);
+      var opts = [answer, near[0], near[1]];
+      shuffle(opts);
+      return {seq:seq, missingIndex:mi, answer:answer, choices:opts, label:cfg.label, step:cfg.step};
+    });
+  }
+  function ensureAudio(){
+    if(!audioCtx){
+      try{
+        audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0.45;
+        masterGain.connect(audioCtx.destination);
+      }catch(e){}
+    }
+    if(audioCtx && audioCtx.state==='suspended') audioCtx.resume();
+  }
+  function chime(){
+    ensureAudio();
+    if(!audioCtx) return;
+    var now = audioCtx.currentTime;
+    [659.25, 783.99, 1046.5].forEach(function(freq,i){
+      var o = audioCtx.createOscillator();
+      var g = audioCtx.createGain();
+      o.type='sine'; o.frequency.value=freq;
+      g.gain.setValueAtTime(0, now + i*0.12);
+      g.gain.linearRampToValueAtTime(0.5, now + i*0.12 + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, now + i*0.12 + 0.55);
+      o.connect(g); g.connect(masterGain);
+      o.start(now + i*0.12); o.stop(now + i*0.12 + 0.6);
+    });
+    if(navigator.vibrate){ try{navigator.vibrate(18);}catch(e){} }
+  }
+  function renderDots(){
+    dotsEl.innerHTML='';
+    for(var i=0;i<10;i++){
+      var d=document.createElement('div');
+      d.className='dot' + (i<roundIndex?' done':'') + (i===roundIndex?' current':'');
+      dotsEl.appendChild(d);
+    }
+  }
+  function renderRound(){
+    solved=false;
+    current = rounds[roundIndex];
+    renderDots();
+    roundLabel.textContent = 'Round ' + (roundIndex+1) + ' of 10';
+    stepLabel.textContent = current.label ? current.label : '';
+    seqEl.innerHTML='';
+    current.seq.forEach(function(num, idx){
+      var t=document.createElement('div');
+      if(idx===current.missingIndex){
+        t.className='tile missing'; t.id='missingTile'; t.textContent='?';
+        t.setAttribute('aria-label','missing number');
+      }else{
+        t.className='tile'; t.textContent=num;
+      }
+      seqEl.appendChild(t);
+    });
+    choicesEl.innerHTML='';
+    current.choices.forEach(function(num){
+      var b=document.createElement('button');
+      b.type='button'; b.className='choice'; b.textContent=num;
+      b.setAttribute('aria-label','Choice '+num);
+      b.addEventListener('click', function(){ onChoice(b, num); });
+      choicesEl.appendChild(b);
+    });
+    feedbackEl.textContent='';
+    feedbackEl.className='feedback';
+    nextBtn.classList.remove('show');
+    nextBtn.textContent = (roundIndex===9) ? 'Finish ✓' : 'Next →';
+  }
+  function onChoice(btn, num){
+    ensureAudio();
+    if(solved) return;
+    if(num===current.answer){
+      solved=true;
+      btn.classList.add('correct');
+      // disable all choices
+      var all = choicesEl.querySelectorAll('.choice');
+      for(var i=0;i<all.length;i++) all[i].disabled=true;
+      var mt=document.getElementById('missingTile');
+      if(mt){ mt.textContent=current.answer; mt.classList.remove('missing'); mt.classList.add('filled'); }
+      feedbackEl.textContent = praises[Math.floor(Math.random()*praises.length)];
+      feedbackEl.className='feedback good';
+      chime();
+      nextBtn.classList.add('show');
+      nextBtn.focus({preventScroll:true});
+    }else{
+      btn.classList.add('wrong');
+      btn.disabled=true;
+      feedbackEl.textContent = tries[Math.floor(Math.random()*tries.length)];
+      feedbackEl.className='feedback try';
+    }
+  }
+  nextBtn.addEventListener('click', function(){
+    ensureAudio();
+    roundIndex++;
+    if(roundIndex>=10){
+      // finish
+      dotsEl.innerHTML='';
+      for(var i=0;i<10;i++){ var d=document.createElement('div'); d.className='dot done'; dotsEl.appendChild(d); }
+      roundLabel.textContent='All done';
+      stepLabel.textContent='';
+      gameArea.classList.add('hidden');
+      finishEl.classList.add('show');
+      chime();
+    }else{
+      renderRound();
+    }
+  });
+  playAgainBtn.addEventListener('click', function(){
+    ensureAudio();
+    roundIndex=0;
+    buildRounds();
+    gameArea.classList.remove('hidden');
+    finishEl.classList.remove('show');
+    renderRound();
+  });
+
+  // Charm scaling + contextmenu block
+  function isCharm(){ return document.documentElement.dataset.hatchTarget==='charm'; }
+  function fitCharm(){
+    if(!isCharm()) return;
+    var s = Math.min(window.innerWidth, window.innerHeight)/480;
+    wrap.style.transform = 'translate(-50%,-50%) scale('+s+')';
+  }
+  window.addEventListener('resize', fitCharm);
+  if(isCharm()){
+    document.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+    fitCharm();
+  }
+
+  buildRounds();
+  renderRound();
+})();
+</script>
+</body>
+</html>

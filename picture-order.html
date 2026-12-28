@@ -1,0 +1,797 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <script id="hatch-space-target">
+    (() => {
+      const params = new URLSearchParams(location.hash.slice(1));
+      const root = document.documentElement;
+      const target = params.get("hatch_target");
+      if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+      const widget = params.get("hatch_view") === "widget";
+      root.dataset.hatchView = widget ? "widget" : "app";
+      if (widget) {
+        root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+        root.dataset.hatchInstance = params.get("hatch_instance") || "";
+        const sizes = ["small", "medium", "large", "watch", "watch_round"];
+        root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+        const style = document.createElement("style");
+        style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+        document.head.prepend(style);
+      }
+    })();
+  </script>
+    <!-- Empty inline icon: stops the browser fetching /favicon.ico, which
+         lives outside the artifact's routes and 404s. -->
+    <link rel="icon" href="data:," />
+    <title>Picture Order</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --bg: #e9f1fa;
+        --panel: #ffffff;
+        --ink: #1d2b38;
+        --muted: #47617a;
+        --accent: #1e7a46;
+        --accent-dark: #145c33;
+        --accent-ink: #ffffff;
+        --card: #ffffff;
+        --card-border: #a9c2d8;
+        --soft: #d9ecdd;
+        --badge: #f5b93f;
+        --badge-ink: #4a3200;
+        --dot: #b9cbdd;
+        --dot-done: #2e9e5b;
+        --shadow: 0 6px 18px rgba(29, 43, 56, 0.14);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #121c27;
+          --panel: #1e2c3c;
+          --ink: #eef4fa;
+          --muted: #a9bfd2;
+          --accent: #35a862;
+          --accent-dark: #2b8a4f;
+          --accent-ink: #ffffff;
+          --card: #24384e;
+          --card-border: #46688a;
+          --soft: #1d3a28;
+          --badge: #f5b93f;
+          --badge-ink: #4a3200;
+          --dot: #3d5a74;
+          --dot-done: #35a862;
+          --shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: "Nunito", "Segoe UI", system-ui, -apple-system, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+        -webkit-tap-highlight-color: transparent;
+      }
+      button { font-family: inherit; }
+
+      #frame {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 22px 18px 34px;
+      }
+
+      header { text-align: center; }
+      h1 {
+        margin: 0 0 2px;
+        font-size: clamp(34px, 7vw, 46px);
+        font-weight: 900;
+        letter-spacing: 0.01em;
+      }
+      #roundLabel {
+        margin: 0;
+        font-size: clamp(19px, 4vw, 23px);
+        font-weight: 800;
+        color: var(--muted);
+      }
+      #dots {
+        display: flex;
+        justify-content: center;
+        gap: 9px;
+        margin: 14px 0 4px;
+        flex-wrap: wrap;
+      }
+      .dot {
+        width: 17px; height: 17px;
+        border-radius: 50%;
+        background: var(--dot);
+      }
+      .dot.done { background: var(--dot-done); }
+      .dot.now {
+        background: var(--panel);
+        border: 4px solid var(--accent);
+        width: 19px; height: 19px;
+      }
+
+      #storyTitle {
+        text-align: center;
+        margin: 16px 0 4px;
+        font-size: clamp(25px, 5.5vw, 33px);
+        font-weight: 900;
+      }
+      #message {
+        text-align: center;
+        margin: 6px auto 18px;
+        max-width: 640px;
+        font-size: clamp(21px, 4.6vw, 27px);
+        font-weight: 700;
+        line-height: 1.35;
+        min-height: 2.7em;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .cards {
+        display: flex;
+        justify-content: center;
+        align-items: stretch;
+        gap: 16px;
+        flex-wrap: wrap;
+        margin: 0 auto;
+        max-width: 860px;
+      }
+      .card {
+        position: relative;
+        flex: 1 1 0;
+        min-width: 128px;
+        max-width: 200px;
+        background: var(--card);
+        border: 4px solid var(--card-border);
+        border-radius: 22px;
+        padding: 12px 12px 10px;
+        box-shadow: var(--shadow);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        color: var(--ink);
+      }
+      button.card { cursor: pointer; min-height: 44px; }
+      button.card:hover { border-color: var(--accent); }
+      button.card:focus-visible, .btn:focus-visible {
+        outline: 4px solid var(--badge);
+        outline-offset: 3px;
+      }
+      .card svg { width: 100%; height: auto; display: block; border-radius: 12px; }
+      .card .word {
+        font-size: clamp(19px, 4vw, 24px);
+        font-weight: 900;
+        line-height: 1.15;
+        text-align: center;
+      }
+      .badge {
+        position: absolute;
+        top: -14px;
+        left: -10px;
+        width: 46px; height: 46px;
+        border-radius: 50%;
+        background: var(--badge);
+        color: var(--badge-ink);
+        font-size: 25px;
+        font-weight: 900;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        border: 3px solid var(--panel);
+        box-shadow: var(--shadow);
+        z-index: 2;
+      }
+      .card.picked { border-color: var(--dot-done); background: var(--soft); }
+      .card.picked .badge { display: flex; }
+      .card.lookcard .badge { display: flex; }
+
+      @keyframes wiggle {
+        0%, 100% { transform: translateX(0); }
+        25% { transform: translateX(-7px); }
+        75% { transform: translateX(7px); }
+      }
+      .card.shake { animation: wiggle 0.35s ease-in-out 2; }
+      @keyframes popin {
+        0% { transform: scale(0.92); }
+        60% { transform: scale(1.05); }
+        100% { transform: scale(1); }
+      }
+      .card.picked { animation: popin 0.3s ease-out; }
+
+      #controls {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 14px;
+        flex-wrap: wrap;
+        margin-top: 28px;
+      }
+      .btn {
+        border: none;
+        border-radius: 999px;
+        font-weight: 900;
+        cursor: pointer;
+        box-shadow: var(--shadow);
+      }
+      .btn-primary {
+        background: var(--accent);
+        color: var(--accent-ink);
+        font-size: clamp(23px, 5vw, 28px);
+        padding: 20px 42px;
+        min-height: 72px;
+      }
+      .btn-primary:hover { background: var(--accent-dark); }
+      .btn-quiet {
+        background: var(--panel);
+        color: var(--ink);
+        border: 3px solid var(--card-border);
+        font-size: clamp(19px, 4vw, 22px);
+        padding: 14px 26px;
+        min-height: 60px;
+      }
+      .btn-quiet:hover { border-color: var(--accent); }
+
+      #finish { text-align: center; padding-top: 18px; }
+      #finish .starwrap { width: min(180px, 44vw); margin: 0 auto; }
+      #finish h2 {
+        font-size: clamp(40px, 9vw, 56px);
+        font-weight: 900;
+        margin: 10px 0 6px;
+      }
+      #finish p {
+        font-size: clamp(21px, 5vw, 27px);
+        font-weight: 700;
+        margin: 0 auto 26px;
+        max-width: 520px;
+        line-height: 1.4;
+      }
+      [hidden] { display: none !important; }
+
+      @media (prefers-reduced-motion: reduce) {
+        .card.shake, .card.picked { animation: none; }
+      }
+
+      /* ---------- Muse Charm: fixed 480x480 frame, no scrolling ---------- */
+      html[data-hatch-target="charm"] {
+        color-scheme: dark only;
+        --bg: #0d1520;
+        --panel: #1e2c3c;
+        --ink: #f2f7fc;
+        --muted: #b7cbdd;
+        --accent: #35a862;
+        --accent-dark: #2b8a4f;
+        --card: #22374d;
+        --card-border: #52779c;
+        --soft: #1d3a28;
+        --dot: #3d5a74;
+        --dot-done: #35a862;
+        --shadow: none;
+      }
+      html[data-hatch-target="charm"] body {
+        background: #000000;
+        padding-bottom: 0;
+        overflow: hidden;
+      }
+      html[data-hatch-target="charm"] #frame {
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        width: 480px;
+        height: 480px;
+        max-width: none;
+        margin: 0;
+        padding: 66px 48px 48px;
+        background: var(--bg);
+        transform: translate(-50%, -50%) scale(var(--charm-scale, 1));
+        transform-origin: center center;
+        touch-action: manipulation;
+        user-select: none;
+        -webkit-user-select: none;
+        display: flex;
+        flex-direction: column;
+      }
+      html[data-hatch-target="charm"] header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        text-align: left;
+        padding: 0;
+      }
+      html[data-hatch-target="charm"] h1 { font-size: 21px; margin: 0; }
+      html[data-hatch-target="charm"] #roundLabel { font-size: 19px; }
+      html[data-hatch-target="charm"] #dots { margin: 6px 0 0; gap: 7px; }
+      html[data-hatch-target="charm"] .dot { width: 13px; height: 13px; }
+      html[data-hatch-target="charm"] .dot.now { width: 15px; height: 15px; border-width: 3px; }
+      html[data-hatch-target="charm"] #storyTitle { display: none; }
+      html[data-hatch-target="charm"] #message {
+        font-size: 19px;
+        min-height: 48px;
+        margin: 6px 0 8px;
+      }
+      html[data-hatch-target="charm"] main { flex: 1; display: flex; flex-direction: column; }
+      html[data-hatch-target="charm"] .cards { flex-wrap: nowrap; gap: 8px; width: auto; max-width: none; margin: 0 -14px; }
+      html[data-hatch-target="charm"] .card {
+        min-width: 0;
+        max-width: none;
+        padding: 7px 7px 5px;
+        border-width: 3px;
+        border-radius: 16px;
+      }
+      html[data-hatch-target="charm"] .card svg { max-width: 86px; }
+      html[data-hatch-target="charm"] .card .word { font-size: 16px; }
+      html[data-hatch-target="charm"] .badge { width: 38px; height: 38px; font-size: 21px; top: -11px; left: -7px; }
+      html[data-hatch-target="charm"] #controls { margin-top: auto; padding-top: 12px; gap: 10px; flex-wrap: nowrap; }
+      html[data-hatch-target="charm"] .btn-primary {
+        font-size: 24px;
+        min-height: 96px;
+        padding: 16px 30px;
+        flex: 1;
+      }
+      html[data-hatch-target="charm"] .btn-quiet {
+        font-size: 18px;
+        min-height: 96px;
+        padding: 12px 16px;
+        flex: 1;
+      }
+      html[data-hatch-target="charm"] #finish { padding-top: 6px; }
+      html[data-hatch-target="charm"] #finish .starwrap { width: 84px; }
+      html[data-hatch-target="charm"] #finish h2 { font-size: 34px; }
+      html[data-hatch-target="charm"] #finish p { font-size: 21px; margin-bottom: 16px; }
+      html[data-hatch-target="charm"] #finish .btn-primary { width: 100%; }
+    </style>
+  </head>
+  <body>
+    <div id="frame">
+      <header>
+        <h1>Picture Order</h1>
+        <p id="roundLabel">Round 1 of 10</p>
+      </header>
+      <div id="dots" aria-hidden="true"></div>
+
+      <main id="stage">
+        <h2 id="storyTitle"></h2>
+        <p id="message" aria-live="polite"></p>
+        <div id="cards" class="cards"></div>
+        <div id="controls"></div>
+      </main>
+
+      <section id="finish" hidden>
+        <div class="starwrap" aria-hidden="true">
+          <svg viewBox="0 0 120 120"><path d="M60 6 L74 44 L114 46 L83 71 L93 110 L60 88 L27 110 L37 71 L6 46 L46 44 Z" fill="#f5b93f" stroke="#d99a1f" stroke-width="4" stroke-linejoin="round"/><circle cx="48" cy="58" r="4" fill="#4a3200"/><circle cx="72" cy="58" r="4" fill="#4a3200"/><path d="M46 72 Q60 84 74 72" stroke="#4a3200" stroke-width="4" fill="none" stroke-linecap="round"/></svg>
+        </div>
+        <h2>Well Done!</h2>
+        <p>You put all 10 stories in the right order. Great remembering!</p>
+        <button class="btn btn-primary" id="playAgain" type="button">Play Again</button>
+      </section>
+    </div>
+
+    <script>
+      "use strict";
+
+      /* ---------- Pictures (simple flat drawings) ---------- */
+      var SKY = '<rect width="120" height="120" fill="#dff1ff"/>';
+      var GROUND = '<rect y="88" width="120" height="32" fill="#a8dba0"/>';
+      var SOIL = '<rect y="86" width="120" height="34" fill="#9c6b3f"/>';
+
+      var PICS = {
+        seed: '<svg viewBox="0 0 120 120" aria-hidden="true">' + SKY + SOIL +
+          '<ellipse cx="60" cy="89" rx="30" ry="7" fill="#7d5228"/>' +
+          '<ellipse cx="60" cy="79" rx="11" ry="15" fill="#c98d4b" stroke="#a06a2c" stroke-width="3"/>' +
+          '<circle cx="56" cy="73" r="3" fill="#e8bc7f"/></svg>',
+        sprout: '<svg viewBox="0 0 120 120" aria-hidden="true">' + SKY + SOIL +
+          '<ellipse cx="60" cy="89" rx="30" ry="7" fill="#7d5228"/>' +
+          '<path d="M60 88 L60 62" stroke="#3f9e3f" stroke-width="5" stroke-linecap="round"/>' +
+          '<ellipse cx="46" cy="59" rx="12" ry="6" fill="#5dbb4d" transform="rotate(-28 46 59)"/>' +
+          '<ellipse cx="74" cy="54" rx="12" ry="6" fill="#7bc950" transform="rotate(24 74 54)"/></svg>',
+        flower: '<svg viewBox="0 0 120 120" aria-hidden="true">' + SKY + SOIL +
+          '<path d="M60 90 L60 48" stroke="#3f9e3f" stroke-width="5" stroke-linecap="round"/>' +
+          '<ellipse cx="47" cy="72" rx="11" ry="5" fill="#5dbb4d" transform="rotate(-24 47 72)"/>' +
+          '<ellipse cx="73" cy="66" rx="11" ry="5" fill="#7bc950" transform="rotate(22 73 66)"/>' +
+          '<g fill="#ef6f9c"><circle cx="60" cy="19" r="8"/><circle cx="71" cy="26" r="8"/><circle cx="71" cy="39" r="8"/><circle cx="60" cy="45" r="8"/><circle cx="49" cy="39" r="8"/><circle cx="49" cy="26" r="8"/></g>' +
+          '<circle cx="60" cy="32" r="7" fill="#ffd23f" stroke="#e8a13a" stroke-width="2"/></svg>',
+        egg: '<svg viewBox="0 0 120 120" aria-hidden="true">' + SKY + GROUND +
+          '<path d="M26 82 L94 96 M94 82 L26 96 M34 76 L86 100" stroke="#8a5a33" stroke-width="5" stroke-linecap="round"/>' +
+          '<path d="M28 84 Q60 106 92 84 L87 97 Q60 112 33 97 Z" fill="#a9743c"/>' +
+          '<ellipse cx="60" cy="66" rx="17" ry="21" fill="#ffffff" stroke="#d9cfc0" stroke-width="3"/></svg>',
+        chick: '<svg viewBox="0 0 120 120" aria-hidden="true">' + SKY + GROUND +
+          '<path d="M56 96 L56 104 M66 96 L66 104" stroke="#ff9f1c" stroke-width="4" stroke-linecap="round"/>' +
+          '<circle cx="60" cy="76" r="19" fill="#ffd93b" stroke="#e0ae2e" stroke-width="3"/>' +
+          '<circle cx="60" cy="50" r="14" fill="#ffd93b" stroke="#e0ae2e" stroke-width="3"/>' +
+          '<path d="M55 38 q1 -7 6 -7 M61 37 q3 -6 8 -4" stroke="#e0ae2e" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+          '<ellipse cx="47" cy="78" rx="7" ry="10" fill="#f4c542" transform="rotate(18 47 78)"/>' +
+          '<circle cx="55" cy="48" r="2.6" fill="#333333"/>' +
+          '<path d="M67 49 l11 3.5 l-11 3.5 z" fill="#ff9f1c"/></svg>',
+        hen: '<svg viewBox="0 0 120 120" aria-hidden="true">' + SKY + GROUND +
+          '<path d="M50 92 L50 102 M68 92 L68 102" stroke="#ff9f1c" stroke-width="4" stroke-linecap="round"/>' +
+          '<g fill="#efe9dc" stroke="#cfc8bb" stroke-width="2"><ellipse cx="30" cy="58" rx="8" ry="13" transform="rotate(-24 30 58)"/><ellipse cx="36" cy="50" rx="8" ry="13" transform="rotate(-4 36 50)"/></g>' +
+          '<ellipse cx="57" cy="74" rx="27" ry="19" fill="#ffffff" stroke="#cfc8bb" stroke-width="3"/>' +
+          '<ellipse cx="53" cy="76" rx="12" ry="8" fill="#f1ead9"/>' +
+          '<circle cx="86" cy="50" r="12" fill="#ffffff" stroke="#cfc8bb" stroke-width="3"/>' +
+          '<g fill="#e63946"><circle cx="78" cy="40" r="5"/><circle cx="86" cy="36" r="6"/><circle cx="94" cy="40" r="5"/></g>' +
+          '<ellipse cx="93" cy="60" rx="4" ry="6" fill="#e63946"/>' +
+          '<circle cx="89" cy="48" r="2.6" fill="#333333"/>' +
+          '<path d="M96 49 l12 3.5 l-12 4 z" fill="#ff9f1c"/></svg>',
+        caterpillar: '<svg viewBox="0 0 120 120" aria-hidden="true">' + SKY + GROUND +
+          '<g stroke="#4e9433" stroke-width="2"><circle cx="27" cy="80" r="11" fill="#66b83f"/><circle cx="44" cy="75" r="11" fill="#7bc950"/><circle cx="61" cy="80" r="11" fill="#66b83f"/><circle cx="78" cy="75" r="11" fill="#7bc950"/></g>' +
+          '<circle cx="96" cy="70" r="12" fill="#8fd45f" stroke="#4e9433" stroke-width="2"/>' +
+          '<path d="M92 60 q-3 -8 -9 -10 M100 59 q1 -9 7 -12" stroke="#4e9433" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+          '<circle cx="92" cy="67" r="2.2" fill="#333333"/><circle cx="101" cy="67" r="2.2" fill="#333333"/>' +
+          '<path d="M92 75 q4.5 4 9 0" stroke="#333333" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>',
+        cocoon: '<svg viewBox="0 0 120 120" aria-hidden="true">' + SKY +
+          '<path d="M6 20 Q60 36 114 16" stroke="#8a5a33" stroke-width="7" fill="none" stroke-linecap="round"/>' +
+          '<ellipse cx="96" cy="24" rx="12" ry="6" fill="#5dbb4d" transform="rotate(18 96 24)"/>' +
+          '<path d="M60 29 L60 40" stroke="#8a5a33" stroke-width="4"/>' +
+          '<path d="M60 39 q17 7 15 26 q-2 20 -15 27 q-13 -7 -15 -27 q-2 -19 15 -26 Z" fill="#c9a35f" stroke="#a67c3d" stroke-width="3"/>' +
+          '<path d="M46 56 q14 7 28 0 M45 72 q15 7 30 0" stroke="#a67c3d" stroke-width="3" fill="none"/></svg>',
+        butterfly: '<svg viewBox="0 0 120 120" aria-hidden="true">' + SKY + GROUND +
+          '<g stroke="#d14f7d" stroke-width="2"><ellipse cx="37" cy="50" rx="18" ry="12" fill="#ff8fab" transform="rotate(-28 37 50)"/><ellipse cx="83" cy="50" rx="18" ry="12" fill="#ff8fab" transform="rotate(28 83 50)"/><ellipse cx="41" cy="77" rx="14" ry="10" fill="#ffc2d4" transform="rotate(22 41 77)"/><ellipse cx="79" cy="77" rx="14" ry="10" fill="#ffc2d4" transform="rotate(-22 79 77)"/></g>' +
+          '<circle cx="34" cy="47" r="4" fill="#ffffff"/><circle cx="86" cy="47" r="4" fill="#ffffff"/>' +
+          '<ellipse cx="60" cy="64" rx="5.5" ry="17" fill="#5b4a68"/>' +
+          '<circle cx="60" cy="43" r="5.5" fill="#5b4a68"/>' +
+          '<path d="M57 39 q-6 -9 -13 -11 M63 39 q6 -9 13 -11" stroke="#5b4a68" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>',
+        sunrise: '<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" fill="#ffe9bd"/>' +
+          '<g stroke="#ff9f1c" stroke-width="4" stroke-linecap="round"><path d="M60 54 L60 43"/><path d="M35 62 L28 55"/><path d="M85 62 L92 55"/></g>' +
+          '<path d="M38 86 A22 22 0 0 1 82 86 Z" fill="#ff9f1c" stroke="#e07f00" stroke-width="2"/>' +
+          '<rect y="86" width="120" height="34" fill="#7bc950"/></svg>',
+        sun: '<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" fill="#bfe6ff"/>' +
+          '<g stroke="#ff9f1c" stroke-width="4" stroke-linecap="round"><path d="M60 22 L60 31"/><path d="M60 85 L60 94"/><path d="M24 58 L33 58"/><path d="M87 58 L96 58"/><path d="M35 33 L41 39"/><path d="M79 77 L85 83"/><path d="M85 33 L79 39"/><path d="M41 77 L35 83"/></g>' +
+          '<circle cx="60" cy="58" r="20" fill="#ffd23f" stroke="#ff9f1c" stroke-width="3"/></svg>',
+        sunset: '<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" fill="#ffc4a3"/>' +
+          '<g stroke="#ff6b35" stroke-width="4" stroke-linecap="round"><path d="M36 68 L29 62"/><path d="M84 68 L91 62"/></g>' +
+          '<path d="M40 88 A20 20 0 0 1 80 88 Z" fill="#ff6b35" stroke="#d94f1e" stroke-width="2"/>' +
+          '<rect y="88" width="120" height="32" fill="#4e9433"/></svg>',
+        moon: '<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" fill="#232c5e"/>' +
+          '<g fill="#ffffff"><circle cx="22" cy="26" r="2.4"/><circle cx="98" cy="18" r="2"/><circle cx="106" cy="52" r="2.4"/><circle cx="16" cy="66" r="2"/><circle cx="34" cy="98" r="2.2"/><circle cx="98" cy="96" r="2"/></g>' +
+          '<path d="M84 22 A32 32 0 1 0 84 98 A26 32 0 1 1 84 22 Z" fill="#ffe98a" stroke="#e8c85a" stroke-width="2"/></svg>',
+        tadpole: '<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" fill="#bfe6ff"/>' +
+          '<g fill="none" stroke="#7fb6d9" stroke-width="2"><circle cx="24" cy="30" r="5"/><circle cx="96" cy="88" r="6"/><circle cx="88" cy="24" r="4"/></g>' +
+          '<path d="M64 64 q18 0 25 -13" stroke="#46584c" stroke-width="7" fill="none" stroke-linecap="round"/>' +
+          '<ellipse cx="49" cy="62" rx="17" ry="12" fill="#46584c"/>' +
+          '<circle cx="43" cy="58" r="3.4" fill="#ffffff"/><circle cx="43" cy="58" r="1.8" fill="#222222"/></svg>',
+        frogSmall: '<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" fill="#bfe6ff"/>' +
+          '<ellipse cx="60" cy="94" rx="32" ry="8" fill="#5dbb4d"/>' +
+          '<circle cx="49" cy="63" r="6.5" fill="#7bc950" stroke="#4e9433" stroke-width="2"/><circle cx="71" cy="63" r="6.5" fill="#7bc950" stroke="#4e9433" stroke-width="2"/>' +
+          '<circle cx="49" cy="62" r="2.6" fill="#222222"/><circle cx="71" cy="62" r="2.6" fill="#222222"/>' +
+          '<ellipse cx="60" cy="79" rx="18" ry="12" fill="#7bc950" stroke="#4e9433" stroke-width="2.4"/>' +
+          '<path d="M52 80 q8 6 16 0" stroke="#2f6b23" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>',
+        frogBig: '<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" fill="#bfe6ff"/>' +
+          '<ellipse cx="60" cy="98" rx="38" ry="9" fill="#5dbb4d"/>' +
+          '<circle cx="45" cy="55" r="8.5" fill="#7bc950" stroke="#4e9433" stroke-width="2"/><circle cx="75" cy="55" r="8.5" fill="#7bc950" stroke="#4e9433" stroke-width="2"/>' +
+          '<circle cx="45" cy="54" r="3.4" fill="#222222"/><circle cx="75" cy="54" r="3.4" fill="#222222"/>' +
+          '<ellipse cx="32" cy="86" rx="9" ry="6" fill="#66b83f"/><ellipse cx="88" cy="86" rx="9" ry="6" fill="#66b83f"/>' +
+          '<ellipse cx="60" cy="77" rx="27" ry="17" fill="#7bc950" stroke="#4e9433" stroke-width="2.6"/>' +
+          '<ellipse cx="60" cy="83" rx="15" ry="9" fill="#dff0c0"/>' +
+          '<path d="M48 74 q12 9 24 0" stroke="#2f6b23" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>',
+        acorn: '<svg viewBox="0 0 120 120" aria-hidden="true">' + SKY + GROUND +
+          '<path d="M60 42 q21 15 19 34 q-2 19 -19 31 q-17 -12 -19 -31 q-2 -19 19 -34 Z" fill="#c98d4b" stroke="#a06a2c" stroke-width="3"/>' +
+          '<path d="M37 52 q23 -17 46 0 q-4 11 -23 11 q-19 0 -23 -11 Z" fill="#8a5a33"/>' +
+          '<path d="M60 38 q2 -9 11 -11" stroke="#8a5a33" stroke-width="4.5" fill="none" stroke-linecap="round"/></svg>',
+        treeSmall: '<svg viewBox="0 0 120 120" aria-hidden="true">' + SKY + GROUND +
+          '<path d="M60 62 L60 94" stroke="#8a5a33" stroke-width="9" stroke-linecap="round"/>' +
+          '<path d="M60 72 L48 62 M60 68 L72 58" stroke="#8a5a33" stroke-width="5" stroke-linecap="round"/>' +
+          '<circle cx="60" cy="42" r="20" fill="#5dbb4d" stroke="#3f8f36" stroke-width="2.4"/></svg>',
+        treeBig: '<svg viewBox="0 0 120 120" aria-hidden="true">' + SKY + GROUND +
+          '<path d="M53 96 L56 58 M67 96 L64 58" stroke="#8a5a33" stroke-width="8" stroke-linecap="round"/>' +
+          '<path d="M58 66 L44 52 M63 62 L78 48" stroke="#8a5a33" stroke-width="5" stroke-linecap="round"/>' +
+          '<g fill="#3f9e3f" stroke="#2f7d31" stroke-width="2.4"><circle cx="37" cy="42" r="17"/><circle cx="60" cy="29" r="22"/><circle cx="83" cy="42" r="17"/></g>' +
+          '<g fill="#e63946"><circle cx="48" cy="38" r="4"/><circle cx="69" cy="26" r="4"/><circle cx="81" cy="50" r="4"/><circle cx="57" cy="50" r="4"/></g></svg>',
+        snowballSmall: '<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" fill="#e8f2fc"/>' +
+          '<rect y="90" width="120" height="30" fill="#ffffff"/><path d="M0 90 L120 90" stroke="#c9d8e8" stroke-width="3"/>' +
+          '<circle cx="60" cy="77" r="13" fill="#ffffff" stroke="#b9cbdd" stroke-width="3"/>' +
+          '<path d="M30 30 l0 10 M25 35 l10 0 M92 22 l0 9 M87.5 26.5 l9 0" stroke="#b9cbdd" stroke-width="2.6" stroke-linecap="round"/></svg>',
+        snowballBig: '<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" fill="#e8f2fc"/>' +
+          '<rect y="90" width="120" height="30" fill="#ffffff"/><path d="M0 90 L120 90" stroke="#c9d8e8" stroke-width="3"/>' +
+          '<circle cx="60" cy="68" r="22" fill="#ffffff" stroke="#b9cbdd" stroke-width="3"/>' +
+          '<path d="M28 26 l0 10 M23 31 l10 0 M94 30 l0 9" stroke="#b9cbdd" stroke-width="2.6" stroke-linecap="round"/></svg>',
+        snowman: '<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" fill="#e8f2fc"/>' +
+          '<rect y="94" width="120" height="26" fill="#ffffff"/><path d="M0 94 L120 94" stroke="#c9d8e8" stroke-width="3"/>' +
+          '<path d="M45 72 L27 60 M75 72 L93 58" stroke="#8a5a33" stroke-width="4" stroke-linecap="round"/>' +
+          '<circle cx="60" cy="84" r="17" fill="#ffffff" stroke="#b9cbdd" stroke-width="3"/>' +
+          '<circle cx="60" cy="53" r="13" fill="#ffffff" stroke="#b9cbdd" stroke-width="3"/>' +
+          '<rect x="45" y="62" width="30" height="8" rx="4" fill="#e63946"/><rect x="67" y="66" width="8" height="15" rx="3" fill="#e63946"/>' +
+          '<circle cx="55" cy="50" r="2.2" fill="#333333"/><circle cx="65" cy="50" r="2.2" fill="#333333"/>' +
+          '<path d="M71 55 l15 3 l-15 3.5 z" fill="#ff9f1c"/>' +
+          '<circle cx="60" cy="80" r="2.2" fill="#333333"/><circle cx="60" cy="89" r="2.2" fill="#333333"/></svg>',
+        wheat: '<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" fill="#fdf3d8"/>' + GROUND +
+          '<g stroke="#c9932f" stroke-width="3.4"><path d="M38 100 L38 44"/><path d="M60 100 L60 36"/><path d="M82 100 L82 44"/></g>' +
+          '<g fill="#eec25e" stroke="#c9932f" stroke-width="1.6">' +
+          '<ellipse cx="31" cy="50" rx="5" ry="9" transform="rotate(-28 31 50)"/><ellipse cx="45" cy="50" rx="5" ry="9" transform="rotate(28 45 50)"/><ellipse cx="31" cy="66" rx="5" ry="9" transform="rotate(-28 31 66)"/><ellipse cx="45" cy="66" rx="5" ry="9" transform="rotate(28 45 66)"/>' +
+          '<ellipse cx="53" cy="42" rx="5" ry="9" transform="rotate(-28 53 42)"/><ellipse cx="67" cy="42" rx="5" ry="9" transform="rotate(28 67 42)"/><ellipse cx="53" cy="58" rx="5" ry="9" transform="rotate(-28 53 58)"/><ellipse cx="67" cy="58" rx="5" ry="9" transform="rotate(28 67 58)"/>' +
+          '<ellipse cx="75" cy="50" rx="5" ry="9" transform="rotate(-28 75 50)"/><ellipse cx="89" cy="50" rx="5" ry="9" transform="rotate(28 89 50)"/><ellipse cx="75" cy="66" rx="5" ry="9" transform="rotate(-28 75 66)"/><ellipse cx="89" cy="66" rx="5" ry="9" transform="rotate(28 89 66)"/></g></svg>',
+        dough: '<svg viewBox="0 0 120 120" aria-hidden="true">' + SKY +
+          '<rect y="84" width="120" height="36" fill="#b08954"/>' +
+          '<ellipse cx="60" cy="86" rx="38" ry="8" fill="#8a5a33"/>' +
+          '<ellipse cx="60" cy="73" rx="26" ry="15" fill="#f6e7c8" stroke="#d9bd8f" stroke-width="3"/>' +
+          '<g fill="#ffffff"><circle cx="30" cy="80" r="2.4"/><circle cx="90" cy="79" r="2.4"/><circle cx="42" cy="90" r="2"/><circle cx="80" cy="91" r="2"/></g></svg>',
+        bread: '<svg viewBox="0 0 120 120" aria-hidden="true">' + SKY +
+          '<rect y="86" width="120" height="34" fill="#b08954"/>' +
+          '<path d="M31 86 v-7 q0 -19 29 -19 q29 0 29 19 v7 Z" fill="#d99a4e" stroke="#b57a35" stroke-width="3"/>' +
+          '<g stroke="#b57a35" stroke-width="3" fill="none" stroke-linecap="round"><path d="M45 66 q4 6 1 12"/><path d="M60 63 q4 6 1 12"/><path d="M75 66 q4 6 1 12"/></g></svg>',
+        cloud: '<svg viewBox="0 0 120 120" aria-hidden="true">' + SKY +
+          '<path d="M33 88 a15 15 0 0 1 1 -29 a19 19 0 0 1 36 -5 a15 15 0 0 1 17 20 a13 13 0 0 1 -6 14 Z" fill="#ffffff" stroke="#b9cbdd" stroke-width="3"/></svg>',
+        rain: '<svg viewBox="0 0 120 120" aria-hidden="true">' + SKY +
+          '<path d="M33 66 a15 15 0 0 1 1 -29 a19 19 0 0 1 36 -5 a15 15 0 0 1 17 20 a13 13 0 0 1 -6 14 Z" fill="#cdd9e6" stroke="#9db4c8" stroke-width="3"/>' +
+          '<g stroke="#4aa3df" stroke-width="5" stroke-linecap="round"><path d="M40 80 L35 95"/><path d="M60 82 L55 97"/><path d="M80 80 L75 95"/></g></svg>',
+        rainbow: '<svg viewBox="0 0 120 120" aria-hidden="true">' + SKY +
+          '<g fill="none" stroke-linecap="round"><path d="M22 94 A38 38 0 0 1 98 94" stroke="#ef476f" stroke-width="7"/><path d="M29 94 A31 31 0 0 1 91 94" stroke="#ff9f1c" stroke-width="7"/><path d="M36 94 A24 24 0 0 1 84 94" stroke="#ffd23f" stroke-width="7"/><path d="M43 94 A17 17 0 0 1 77 94" stroke="#5dbb4d" stroke-width="7"/><path d="M50 94 A10 10 0 0 1 70 94" stroke="#4aa3df" stroke-width="7"/></g>' +
+          '<ellipse cx="22" cy="96" rx="13" ry="8" fill="#ffffff" stroke="#b9cbdd" stroke-width="2.4"/><ellipse cx="98" cy="96" rx="13" ry="8" fill="#ffffff" stroke="#b9cbdd" stroke-width="2.4"/></svg>',
+        baby: '<svg viewBox="0 0 120 120" aria-hidden="true">' + SKY + GROUND +
+          '<path d="M52 84 L50 96 M68 84 L70 96" stroke="#5b4a68" stroke-width="5" stroke-linecap="round"/>' +
+          '<path d="M50 72 L38 80 M70 72 L82 80" stroke="#d9a066" stroke-width="5" stroke-linecap="round"/>' +
+          '<rect x="48" y="66" width="24" height="19" rx="9" fill="#ff8fab"/>' +
+          '<circle cx="60" cy="54" r="12" fill="#ffd9b3" stroke="#d9a066" stroke-width="2.4"/>' +
+          '<path d="M53 45 q7 -6 14 0" stroke="#8a5a33" stroke-width="3.4" fill="none" stroke-linecap="round"/>' +
+          '<circle cx="55.5" cy="54" r="1.8" fill="#333333"/><circle cx="64.5" cy="54" r="1.8" fill="#333333"/>' +
+          '<path d="M56 60 q4 3 8 0" stroke="#333333" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
+        child: '<svg viewBox="0 0 120 120" aria-hidden="true">' + SKY + GROUND +
+          '<path d="M53 76 L51 96 M67 76 L69 96" stroke="#5b4a68" stroke-width="6" stroke-linecap="round"/>' +
+          '<path d="M50 58 L37 68 M70 58 L83 68" stroke="#d9a066" stroke-width="5" stroke-linecap="round"/>' +
+          '<rect x="49" y="50" width="22" height="28" rx="8" fill="#4aa3df"/>' +
+          '<circle cx="60" cy="38" r="11" fill="#ffd9b3" stroke="#d9a066" stroke-width="2.4"/>' +
+          '<path d="M49 36 a11 11 0 0 1 22 0 l0 -3 a11 8 0 0 0 -22 0 Z" fill="#5b4a68"/>' +
+          '<circle cx="56" cy="39" r="1.8" fill="#333333"/><circle cx="64" cy="39" r="1.8" fill="#333333"/>' +
+          '<path d="M56 45 q4 3 8 0" stroke="#333333" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
+        grownup: '<svg viewBox="0 0 120 120" aria-hidden="true">' + SKY + GROUND +
+          '<path d="M53 68 L51 98 M67 68 L69 98" stroke="#37455c" stroke-width="6.5" stroke-linecap="round"/>' +
+          '<path d="M49 40 L35 58 M71 40 L85 58" stroke="#d9a066" stroke-width="5.5" stroke-linecap="round"/>' +
+          '<rect x="48" y="32" width="24" height="38" rx="9" fill="#2e9e5b"/>' +
+          '<circle cx="60" cy="20" r="10.5" fill="#ffd9b3" stroke="#d9a066" stroke-width="2.4"/>' +
+          '<path d="M49.5 18 a10.5 10.5 0 0 1 21 0 l0 -2.5 a10.5 7.5 0 0 0 -21 0 Z" fill="#8a5a33"/>' +
+          '<circle cx="56.5" cy="21" r="1.8" fill="#333333"/><circle cx="63.5" cy="21" r="1.8" fill="#333333"/>' +
+          '<path d="M56.5 27 q3.5 3 7 0" stroke="#333333" stroke-width="2" fill="none" stroke-linecap="round"/></svg>'
+      };
+
+      /* ---------- The 10 stories ---------- */
+      function item(pic, word) { return { pic: pic, word: word }; }
+      var ROUNDS = [
+        { title: "A Flower Grows", items: [item("seed", "Seed"), item("sprout", "Sprout"), item("flower", "Flower")] },
+        { title: "A Hen's Story", items: [item("egg", "Egg"), item("chick", "Chick"), item("hen", "Hen")] },
+        { title: "A Butterfly", items: [item("caterpillar", "Caterpillar"), item("cocoon", "Cocoon"), item("butterfly", "Butterfly")] },
+        { title: "One Whole Day", items: [item("sunrise", "Sunrise"), item("sun", "Sun"), item("sunset", "Sunset"), item("moon", "Moon")] },
+        { title: "A Frog Grows", items: [item("tadpole", "Tadpole"), item("frogSmall", "Little Frog"), item("frogBig", "Big Frog")] },
+        { title: "A Big Oak Tree", items: [item("acorn", "Acorn"), item("treeSmall", "Small Tree"), item("treeBig", "Big Tree")] },
+        { title: "Making a Snowman", items: [item("snowballSmall", "Small Snowball"), item("snowballBig", "Big Snowball"), item("snowman", "Snowman")] },
+        { title: "Baking Bread", items: [item("wheat", "Wheat"), item("dough", "Dough"), item("bread", "Bread")] },
+        { title: "After the Rain", items: [item("cloud", "Cloud"), item("rain", "Rain"), item("rainbow", "Rainbow")] },
+        { title: "Growing Up", items: [item("baby", "Baby"), item("child", "Child"), item("grownup", "Grown-Up")] }
+      ];
+
+      var PRAISE = ["That's right!", "Yes, that's the one!", "Good job!", "You remembered!", "Lovely — that's right!", "Well done!"];
+      var TRYAGAIN = ["Not that one yet. Try another picture.", "That one comes later in the story. Try again.", "Almost! Look for the next one in the story.", "Not yet — that one comes after. Try another."];
+
+      /* ---------- Sound: one soft master gain, started on a tap ---------- */
+      var actx = null, master = null;
+      function ensureAudio() {
+        if (!actx) {
+          var AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          actx = new AC();
+          master = actx.createGain();
+          master.gain.value = 0.45;
+          master.connect(actx.destination);
+        }
+        if (actx.state === "suspended") actx.resume();
+      }
+      function tone(freq, delay, dur, type, vol) {
+        if (!actx || !master) return;
+        var t = actx.currentTime + delay;
+        var o = actx.createOscillator();
+        var g = actx.createGain();
+        o.type = type || "sine";
+        o.frequency.value = freq;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(vol || 0.5, t + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g); g.connect(master);
+        o.start(t); o.stop(t + dur + 0.05);
+      }
+      function chime() { tone(659.25, 0, 0.35, "sine", 0.5); tone(783.99, 0.12, 0.45, "sine", 0.5); }
+      function softNo() { tone(233.08, 0, 0.3, "triangle", 0.22); }
+      function fanfare() {
+        tone(523.25, 0, 0.4, "sine", 0.5);
+        tone(659.25, 0.14, 0.4, "sine", 0.5);
+        tone(783.99, 0.28, 0.4, "sine", 0.5);
+        tone(1046.5, 0.42, 0.7, "sine", 0.55);
+      }
+      document.addEventListener("pointerdown", ensureAudio);
+
+      /* ---------- Game state ---------- */
+      var roundIdx = 0;
+      var phase = "look"; /* look | play | done */
+      var order = [];     /* shuffled positions: order[slot] = item index */
+      var nextPick = 0;   /* next correct item index expected */
+      var praiseIdx = 0, tryIdx = 0;
+
+      var el = {
+        roundLabel: document.getElementById("roundLabel"),
+        dots: document.getElementById("dots"),
+        stage: document.getElementById("stage"),
+        finish: document.getElementById("finish"),
+        storyTitle: document.getElementById("storyTitle"),
+        message: document.getElementById("message"),
+        cards: document.getElementById("cards"),
+        controls: document.getElementById("controls")
+      };
+
+      function shuffle(n) {
+        var a = [], i, j, t;
+        for (i = 0; i < n; i++) a.push(i);
+        do {
+          for (i = a.length - 1; i > 0; i--) {
+            j = Math.floor(Math.random() * (i + 1));
+            t = a[i]; a[i] = a[j]; a[j] = t;
+          }
+        } while (n > 1 && a.every(function (v, k) { return v === k; }));
+        return a;
+      }
+
+      function storySentence(items) {
+        var parts = items.map(function (it, i) {
+          if (i === 0) return "First comes the " + it.word;
+          return "then the " + it.word;
+        });
+        return parts.join(", ") + ".";
+      }
+
+      function renderDots() {
+        el.dots.innerHTML = "";
+        for (var i = 0; i < ROUNDS.length; i++) {
+          var d = document.createElement("span");
+          d.className = "dot" + (i < roundIdx ? " done" : (i === roundIdx ? " now" : ""));
+          el.dots.appendChild(d);
+        }
+      }
+
+      function makeCard(it, badgeNum) {
+        var card = document.createElement("div");
+        card.className = "card lookcard";
+        card.innerHTML = '<span class="badge">' + badgeNum + "</span>" + PICS[it.pic] +
+          '<span class="word">' + it.word + "</span>";
+        return card;
+      }
+
+      function btn(label, cls, onClick) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "btn " + cls;
+        b.textContent = label;
+        b.addEventListener("click", function () { ensureAudio(); onClick(); });
+        return b;
+      }
+
+      function showLook() {
+        phase = "look";
+        nextPick = 0;
+        var round = ROUNDS[roundIdx];
+        el.roundLabel.textContent = "Round " + (roundIdx + 1) + " of " + ROUNDS.length;
+        el.storyTitle.textContent = round.title;
+        el.message.textContent = document.documentElement.dataset.hatchTarget === "charm"
+          ? storySentence(round.items)
+          : "Look at the story. " + storySentence(round.items);
+        el.cards.innerHTML = "";
+        round.items.forEach(function (it, i) { el.cards.appendChild(makeCard(it, i + 1)); });
+        el.controls.innerHTML = "";
+        el.controls.appendChild(btn("I'm Ready — Mix Them Up", "btn-primary", showPlay));
+        renderDots();
+      }
+
+      function showPlay() {
+        phase = "play";
+        nextPick = 0;
+        var round = ROUNDS[roundIdx];
+        order = shuffle(round.items.length);
+        el.message.textContent = "Now the pictures are all mixed up. Tap the picture that comes first.";
+        el.cards.innerHTML = "";
+        order.forEach(function (itemIdx) {
+          var it = round.items[itemIdx];
+          var card = document.createElement("button");
+          card.type = "button";
+          card.className = "card";
+          card.dataset.item = itemIdx;
+          card.setAttribute("aria-label", it.word);
+          card.innerHTML = '<span class="badge"></span>' + PICS[it.pic] +
+            '<span class="word">' + it.word + "</span>";
+          card.addEventListener("click", function () { ensureAudio(); pick(card, itemIdx); });
+          el.cards.appendChild(card);
+        });
+        el.controls.innerHTML = "";
+        el.controls.appendChild(btn("Start Over", "btn-quiet", function () {
+          nextPick = 0;
+          var cards = el.cards.querySelectorAll(".card");
+          cards.forEach(function (c) {
+            c.classList.remove("picked", "shake");
+            c.disabled = false;
+            c.querySelector(".badge").textContent = "";
+          });
+          el.message.textContent = "Okay — starting this round over. Tap the picture that comes first.";
+        }));
+        el.controls.appendChild(btn("See the Story Again", "btn-quiet", showLook));
+      }
+
+      function pick(card, itemIdx) {
+        if (phase !== "play" || card.disabled) return;
+        var round = ROUNDS[roundIdx];
+        if (itemIdx === nextPick) {
+          card.classList.add("picked");
+          card.disabled = true;
+          card.querySelector(".badge").textContent = nextPick + 1;
+          nextPick++;
+          if (nextPick >= round.items.length) {
+            chime();
+            setTimeout(fanfare, 180);
+            showRoundDone();
+          } else {
+            chime();
+            el.message.textContent = PRAISE[praiseIdx++ % PRAISE.length] +
+              " Now tap picture number " + (nextPick + 1) + ".";
+          }
+        } else {
+          softNo();
+          el.message.textContent = TRYAGAIN[tryIdx++ % TRYAGAIN.length];
+          card.classList.remove("shake");
+          void card.offsetWidth;
+          card.classList.add("shake");
+        }
+      }
+
+      function showRoundDone() {
+        phase = "done";
+        var last = roundIdx === ROUNDS.length - 1;
+        el.message.textContent = last
+          ? "You did it! The whole story is in order — that was the last one!"
+          : "You did it! The whole story is in the right order.";
+        el.controls.innerHTML = "";
+        el.controls.appendChild(btn(last ? "Finish" : "Next Story", "btn-primary", function () {
+          if (last) { showFinish(); }
+          else { roundIdx++; showLook(); }
+        }));
+        renderDots();
+      }
+
+      function showFinish() {
+        el.stage.hidden = true;
+        el.dots.innerHTML = "";
+        for (var i = 0; i < ROUNDS.length; i++) {
+          var d = document.createElement("span");
+          d.className = "dot done";
+          el.dots.appendChild(d);
+        }
+        el.roundLabel.textContent = "All 10 rounds finished";
+        el.finish.hidden = false;
+      }
+
+      document.getElementById("playAgain").addEventListener("click", function () {
+        ensureAudio();
+        roundIdx = 0;
+        el.finish.hidden = true;
+        el.stage.hidden = false;
+        showLook();
+      });
+
+      /* ---------- Charm: fit the 480x480 frame, block the long-press menu ---------- */
+      var rootEl = document.documentElement;
+      function fitCharm() {
+        if (rootEl.dataset.hatchTarget === "charm") {
+          var s = Math.min(window.innerWidth, window.innerHeight) / 480;
+          rootEl.style.setProperty("--charm-scale", s);
+        }
+      }
+      window.addEventListener("resize", fitCharm);
+      fitCharm();
+      if (rootEl.dataset.hatchTarget === "charm") {
+        document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+      }
+
+      showLook();
+    </script>
+  </body>
+</html>

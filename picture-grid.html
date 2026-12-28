@@ -1,0 +1,633 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <script id="hatch-space-target">
+      (() => {
+        const params = new URLSearchParams(location.hash.slice(1));
+        const root = document.documentElement;
+        const target = params.get("hatch_target");
+        if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+        const widget = params.get("hatch_view") === "widget";
+        root.dataset.hatchView = widget ? "widget" : "app";
+        if (widget) {
+          root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+          root.dataset.hatchInstance = params.get("hatch_instance") || "";
+          const sizes = ["small", "medium", "large", "watch", "watch_round"];
+          root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+          const style = document.createElement("style");
+          style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+          document.head.prepend(style);
+        }
+      })();
+    </script>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Picture Grid</title>
+    <style>
+      :root {
+        --bg: #eaf4ec;
+        --bg-soft: #dcefe0;
+        --card: #ffffff;
+        --card-blank: #f4faf5;
+        --ink: #1d3325;
+        --ink-soft: #44604d;
+        --accent: #1f7a4d;
+        --accent-ink: #ffffff;
+        --accent-soft: #cdeeda;
+        --warm: #e8a13a;
+        --line: #b9d6c0;
+        --tried: #f3e3c2;
+        --shadow: 0 6px 18px rgba(29, 51, 37, 0.12);
+        color-scheme: light dark;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0e1a13;
+          --bg-soft: #15251b;
+          --card: #1c2f23;
+          --card-blank: #16241b;
+          --ink: #eef7f0;
+          --ink-soft: #b7d2bf;
+          --accent: #4cc07e;
+          --accent-ink: #0c1a11;
+          --accent-soft: #274435;
+          --warm: #f0b95a;
+          --line: #33523f;
+          --tried: #4a3d22;
+          --shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        font-family: ui-rounded, "Avenir Next", "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        min-height: 100vh;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button { font-family: inherit; }
+
+      #app {
+        max-width: 680px;
+        margin: 0 auto;
+        padding: 20px 18px 34px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      /* ---------- Top: round label + progress dots ---------- */
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+      .round-label {
+        font-size: clamp(21px, 4.6vw, 27px);
+        font-weight: 700;
+        margin: 0;
+      }
+      .dots {
+        display: flex;
+        gap: 7px;
+        align-items: center;
+      }
+      .dot {
+        width: 15px; height: 15px;
+        border-radius: 50%;
+        border: 3px solid var(--accent);
+        background: transparent;
+      }
+      .dot.done { background: var(--accent); }
+      .dot.now { background: var(--warm); border-color: var(--warm); }
+
+      /* ---------- Prompt ---------- */
+      .prompt-box {
+        background: var(--card);
+        border: 2px solid var(--line);
+        border-radius: 20px;
+        box-shadow: var(--shadow);
+        padding: 18px 20px 16px;
+        text-align: center;
+      }
+      .prompt {
+        font-size: clamp(26px, 5.6vw, 36px);
+        font-weight: 700;
+        line-height: 1.25;
+        margin: 0;
+      }
+      .prompt .target-name { color: var(--accent); }
+      .hint {
+        font-size: clamp(19px, 4.2vw, 24px);
+        color: var(--ink-soft);
+        line-height: 1.35;
+        margin: 8px 0 0;
+        min-height: 1.35em;
+      }
+
+      /* ---------- Grid ---------- */
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        width: min(100%, 540px);
+        margin: 0 auto;
+      }
+      .cell {
+        aspect-ratio: 1 / 1;
+        border-radius: 18px;
+        border: 3px solid var(--line);
+        background: var(--card-blank);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        padding: 8px;
+        margin: 0;
+        color: var(--ink);
+        -webkit-tap-highlight-color: transparent;
+      }
+      .cell.filled {
+        background: var(--card);
+        box-shadow: var(--shadow);
+      }
+      .cell .pic { width: 62%; height: 62%; display: block; }
+      .cell .pic svg { width: 100%; height: 100%; display: block; }
+      .cell .word {
+        font-size: clamp(18px, 4vw, 25px);
+        font-weight: 700;
+        line-height: 1.1;
+      }
+      button.cell { cursor: pointer; }
+      button.cell:hover { border-color: var(--accent); }
+      button.cell:focus-visible { outline: 4px solid var(--warm); outline-offset: 2px; }
+      button.cell:active { transform: scale(0.97); }
+      .cell.tried {
+        background: var(--tried);
+        border-style: dashed;
+      }
+      .cell.revealed {
+        background: var(--accent-soft);
+        border-color: var(--accent);
+        box-shadow: var(--shadow);
+      }
+      @keyframes gentleShake {
+        0%, 100% { transform: translateX(0); }
+        25% { transform: translateX(-6px); }
+        75% { transform: translateX(6px); }
+      }
+      .cell.shake { animation: gentleShake 0.35s ease-in-out 1; }
+      @media (prefers-reduced-motion: reduce) {
+        .cell.shake { animation: none; }
+        button.cell:active { transform: none; }
+      }
+
+      /* ---------- Controls ---------- */
+      .controls {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        align-items: stretch;
+        width: min(100%, 540px);
+        margin: 0 auto;
+      }
+      .btn {
+        min-height: 68px;
+        border-radius: 18px;
+        border: 3px solid transparent;
+        font-size: clamp(23px, 5vw, 29px);
+        font-weight: 700;
+        cursor: pointer;
+        padding: 12px 20px;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .btn:focus-visible { outline: 4px solid var(--warm); outline-offset: 2px; }
+      .btn-primary {
+        background: var(--accent);
+        color: var(--accent-ink);
+        box-shadow: var(--shadow);
+      }
+      .btn-primary:active { transform: scale(0.98); }
+      .btn-soft {
+        background: var(--card);
+        color: var(--ink);
+        border-color: var(--line);
+      }
+      .hidden { display: none !important; }
+
+      /* ---------- Finish screen ---------- */
+      .done-box {
+        background: var(--card);
+        border: 2px solid var(--line);
+        border-radius: 24px;
+        box-shadow: var(--shadow);
+        text-align: center;
+        padding: 36px 24px 32px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+      }
+      .done-stars { width: 190px; max-width: 60%; }
+      .done-stars svg { width: 100%; height: auto; display: block; }
+      .done-title {
+        font-size: clamp(36px, 8vw, 50px);
+        font-weight: 800;
+        margin: 0;
+      }
+      .done-text {
+        font-size: clamp(21px, 4.8vw, 27px);
+        line-height: 1.4;
+        color: var(--ink-soft);
+        margin: 0;
+        max-width: 26em;
+      }
+      .done-box .btn { width: min(100%, 420px); margin-top: 8px; }
+
+      /* ================= Muse Charm (480 x 480) ================= */
+      html[data-hatch-target="charm"] { color-scheme: dark only; }
+      html[data-hatch-target="charm"] body {
+        background: #000;
+        overflow: hidden;
+        padding-bottom: 0;
+      }
+      html[data-hatch-target="charm"] #app {
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        width: 480px;
+        height: 480px;
+        max-width: none;
+        margin: 0;
+        padding: 48px;
+        gap: 4px;
+        background: #0e1a13;
+        color: #eef7f0;
+        --card: #1c2f23;
+        --card-blank: #16241b;
+        --ink: #eef7f0;
+        --ink-soft: #b7d2bf;
+        --accent: #4cc07e;
+        --accent-ink: #0c1a11;
+        --accent-soft: #274435;
+        --line: #33523f;
+        --tried: #4a3d22;
+        --shadow: none;
+        touch-action: manipulation;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      html[data-hatch-target="charm"] .topbar { flex-wrap: nowrap; min-height: 20px; }
+      html[data-hatch-target="charm"] .round-label { font-size: 17px; }
+      html[data-hatch-target="charm"] .dot { width: 10px; height: 10px; border-width: 2px; }
+      html[data-hatch-target="charm"] .dots { gap: 4px; }
+      html[data-hatch-target="charm"] .prompt-box {
+        margin-top: 0;
+        padding: 6px 10px;
+        border-radius: 14px;
+        min-height: 0;
+        display: flex; flex-direction: column; justify-content: center;
+      }
+      html[data-hatch-target="charm"] .prompt { font-size: 22px; }
+      html[data-hatch-target="charm"] .hint { font-size: 15px; margin-top: 2px; min-height: 0; }
+      html[data-hatch-target="charm"] .grid { gap: 6px; }
+      html[data-hatch-target="charm"] main[data-phase="study"] .grid,
+      html[data-hatch-target="charm"] main[data-phase="correct"] .grid { width: 198px; }
+      html[data-hatch-target="charm"] main[data-phase="recall"] .grid { width: 300px; }
+      html[data-hatch-target="charm"] .cell { border-radius: 10px; border-width: 2px; padding: 3px; gap: 2px; }
+      html[data-hatch-target="charm"] .cell .word { font-size: 13px; }
+      html[data-hatch-target="charm"] .controls { width: 100%; }
+      html[data-hatch-target="charm"] .btn { min-height: 96px; font-size: 28px; border-radius: 16px; }
+      html[data-hatch-target="charm"] .btn-soft { display: none; }
+      html[data-hatch-target="charm"] .done-box { padding: 22px 18px; gap: 10px; }
+      html[data-hatch-target="charm"] .done-stars { width: 130px; }
+      html[data-hatch-target="charm"] .done-title { font-size: 38px; }
+      html[data-hatch-target="charm"] .done-text { font-size: 20px; }
+    </style>
+  </head>
+  <body>
+    <main id="app" data-phase="study">
+      <!-- Game screen -->
+      <div id="gameScreen">
+        <div class="topbar">
+          <p class="round-label" id="roundLabel">Round 1 of 10</p>
+          <div class="dots" id="dots" aria-hidden="true"></div>
+        </div>
+
+        <div class="prompt-box">
+          <p class="prompt" id="prompt" role="status" aria-live="polite">Look at the pictures.</p>
+          <p class="hint" id="hint">Take your time. There is no hurry.</p>
+        </div>
+
+        <div class="grid" id="grid" aria-label="Picture grid, 3 by 3"></div>
+
+        <div class="controls">
+          <button class="btn btn-primary" id="mainBtn" type="button">I am ready</button>
+          <button class="btn btn-soft hidden" id="againBtn" type="button">See the pictures again</button>
+        </div>
+      </div>
+
+      <!-- Finish screen -->
+      <div id="doneScreen" class="done-box hidden">
+        <div class="done-stars" aria-hidden="true">
+          <svg viewBox="0 0 200 80">
+            <polygon points="40,8 49,30 72,31 54,46 60,69 40,57 20,69 26,46 8,31 31,30" fill="#e8a13a"/>
+            <polygon points="100,2 111,28 139,29 117,46 124,73 100,59 76,73 83,46 61,29 89,28" fill="#f0b95a"/>
+            <polygon points="160,8 169,30 192,31 174,46 180,69 160,57 140,69 146,46 128,31 151,30" fill="#e8a13a"/>
+          </svg>
+        </div>
+        <h1 class="done-title">Well done!</h1>
+        <p class="done-text">You finished all 10 rounds.<br />You remembered where the pictures were sitting.</p>
+        <button class="btn btn-primary" id="playAgainBtn" type="button">Play Again</button>
+      </div>
+    </main>
+
+    <script>
+      (function () {
+        "use strict";
+
+        /* ---------- Picture set: simple hand-drawn SVG pictures ---------- */
+        var PICTURES = [
+          { name: "Apple", svg: '<svg viewBox="0 0 100 100"><path d="M50 38 C50 28 56 20 66 18 C66 28 60 36 50 38 Z" fill="#3f9e4d"/><path d="M50 36 C50 28 52 24 56 19" stroke="#7a4a21" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M50 34 C36 22 16 32 16 52 C16 72 34 88 50 88 C66 88 84 72 84 52 C84 32 64 22 50 34 Z" fill="#d93a2b"/><ellipse cx="34" cy="52" rx="7" ry="11" fill="#f08374" opacity="0.8"/></svg>' },
+          { name: "Banana", svg: '<svg viewBox="0 0 100 100"><path d="M20 22 C24 58 48 82 84 84 C88 84 88 78 84 74 C56 66 38 48 30 20 C28 14 19 15 20 22 Z" fill="#f4c542"/><path d="M28 26 C36 52 54 70 78 79" stroke="#d99a1f" stroke-width="4" fill="none" stroke-linecap="round"/><rect x="24" y="10" width="10" height="12" rx="4" fill="#7a4a21"/></svg>' },
+          { name: "Bird", svg: '<svg viewBox="0 0 100 100"><ellipse cx="48" cy="58" rx="30" ry="24" fill="#3f8fd2"/><path d="M70 44 L92 52 L70 60 Z" fill="#e8a13a"/><circle cx="62" cy="50" r="4.5" fill="#123"/><path d="M36 60 C46 50 60 52 66 62 C56 70 42 70 36 60 Z" fill="#2b6ea8"/><path d="M30 34 C40 24 56 24 64 32 C54 34 44 38 38 44 C34 40 31 37 30 34 Z" fill="#7db9e8"/><path d="M42 82 L42 90 M58 82 L58 90" stroke="#e8a13a" stroke-width="4" stroke-linecap="round"/></svg>' },
+          { name: "Boat", svg: '<svg viewBox="0 0 100 100"><rect x="47" y="16" width="5" height="46" fill="#7a4a21"/><path d="M52 20 L52 56 L80 56 Z" fill="#e8a13a"/><path d="M47 30 L47 56 L26 56 Z" fill="#d93a2b"/><path d="M14 62 L86 62 L76 82 L24 82 Z" fill="#8a5a2b"/><path d="M8 90 C20 84 30 94 42 88 C54 82 64 94 76 88 C84 84 90 88 94 90" stroke="#3f8fd2" stroke-width="5" fill="none" stroke-linecap="round"/></svg>' },
+          { name: "Car", svg: '<svg viewBox="0 0 100 100"><path d="M22 52 L30 34 C32 29 36 27 42 27 L60 27 C66 27 70 29 73 35 L80 52 Z" fill="#3f8fd2"/><rect x="12" y="50" width="76" height="20" rx="8" fill="#2b6ea8"/><rect x="36" y="33" width="12" height="13" rx="3" fill="#cfe8f7"/><rect x="53" y="33" width="12" height="13" rx="3" fill="#cfe8f7"/><circle cx="30" cy="72" r="9" fill="#22303a"/><circle cx="30" cy="72" r="4" fill="#aebfca"/><circle cx="70" cy="72" r="9" fill="#22303a"/><circle cx="70" cy="72" r="4" fill="#aebfca"/></svg>' },
+          { name: "Cat", svg: '<svg viewBox="0 0 100 100"><path d="M26 38 L22 14 L44 26 Z" fill="#8d99ae"/><path d="M74 38 L78 14 L56 26 Z" fill="#8d99ae"/><path d="M28 36 L26 22 L38 29 Z" fill="#e8a0b4"/><path d="M72 36 L74 22 L62 29 Z" fill="#e8a0b4"/><circle cx="50" cy="56" r="32" fill="#a7b3c4"/><circle cx="39" cy="52" r="4.5" fill="#22303a"/><circle cx="61" cy="52" r="4.5" fill="#22303a"/><path d="M46 64 L54 64 L50 69 Z" fill="#d96b85"/><path d="M50 69 C50 74 44 75 41 73 M50 69 C50 74 56 75 59 73" stroke="#22303a" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M12 56 L28 58 M14 68 L29 65 M88 56 L72 58 M86 68 L71 65" stroke="#5b6b7d" stroke-width="3" stroke-linecap="round"/></svg>' },
+          { name: "Fish", svg: '<svg viewBox="0 0 100 100"><path d="M8 50 C24 28 44 20 60 24 C76 28 88 40 92 50 C88 60 76 72 60 76 C44 80 24 72 8 50 Z" fill="#ef7d3c"/><path d="M10 50 L-2 30 L-2 70 Z" fill="#d95f22" transform="translate(4 0)"/><circle cx="70" cy="44" r="5" fill="#fff"/><circle cx="71" cy="44" r="2.6" fill="#22303a"/><path d="M34 32 C40 42 40 58 34 68" stroke="#d95f22" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M48 28 C54 40 54 60 48 72" stroke="#d95f22" stroke-width="5" fill="none" stroke-linecap="round"/></svg>' },
+          { name: "Flower", svg: '<svg viewBox="0 0 100 100"><path d="M50 52 L50 90" stroke="#3f9e4d" stroke-width="6" stroke-linecap="round"/><path d="M50 74 C40 74 32 68 30 58 C40 58 48 64 50 74 Z" fill="#3f9e4d"/><g fill="#c65b9e"><circle cx="50" cy="20" r="11"/><circle cx="68" cy="32" r="11"/><circle cx="63" cy="50" r="11"/><circle cx="37" cy="50" r="11"/><circle cx="32" cy="32" r="11"/></g><circle cx="50" cy="36" r="10" fill="#f4c542"/></svg>' },
+          { name: "House", svg: '<svg viewBox="0 0 100 100"><path d="M50 8 L92 44 L82 44 L82 88 L18 88 L18 44 L8 44 Z" fill="#c96f4a"/><rect x="24" y="46" width="52" height="42" fill="#f0d9b5"/><rect x="42" y="62" width="16" height="26" rx="2" fill="#7a4a21"/><circle cx="54" cy="76" r="2.4" fill="#f4c542"/><rect x="29" y="52" width="12" height="12" fill="#7db9e8"/><rect x="59" y="52" width="12" height="12" fill="#7db9e8"/></svg>' },
+          { name: "Key", svg: '<svg viewBox="0 0 100 100"><circle cx="34" cy="36" r="20" fill="none" stroke="#d99a1f" stroke-width="10"/><path d="M48 50 L84 84" stroke="#d99a1f" stroke-width="10" stroke-linecap="round"/><path d="M68 70 L80 58 M78 80 L88 70" stroke="#d99a1f" stroke-width="9" stroke-linecap="round"/></svg>' },
+          { name: "Moon", svg: '<svg viewBox="0 0 100 100"><path d="M64 10 C44 16 30 32 30 52 C30 72 46 88 68 90 C56 80 50 66 50 50 C50 34 55 20 64 10 Z" fill="#f4c542"/><polygon points="78,18 81,26 89,27 83,32 85,40 78,36 71,40 73,32 67,27 75,26" fill="#e8a13a"/></svg>' },
+          { name: "Star", svg: '<svg viewBox="0 0 100 100"><polygon points="50,6 63,36 95,38 70,59 78,91 50,73 22,91 30,59 5,38 37,36" fill="#f4c542" stroke="#d99a1f" stroke-width="3" stroke-linejoin="round"/><circle cx="42" cy="52" r="3.4" fill="#22303a"/><circle cx="58" cy="52" r="3.4" fill="#22303a"/><path d="M42 62 C46 66 54 66 58 62" stroke="#22303a" stroke-width="3.4" fill="none" stroke-linecap="round"/></svg>' },
+          { name: "Sun", svg: '<svg viewBox="0 0 100 100"><g stroke="#e8a13a" stroke-width="6" stroke-linecap="round"><path d="M50 4 L50 16"/><path d="M50 84 L50 96"/><path d="M4 50 L16 50"/><path d="M84 50 L96 50"/><path d="M18 18 L26 26"/><path d="M74 74 L82 82"/><path d="M82 18 L74 26"/><path d="M26 74 L18 82"/></g><circle cx="50" cy="50" r="22" fill="#f4c542"/><circle cx="43" cy="47" r="3" fill="#8a5a10"/><circle cx="57" cy="47" r="3" fill="#8a5a10"/><path d="M42 56 C46 60 54 60 58 56" stroke="#8a5a10" stroke-width="3.4" fill="none" stroke-linecap="round"/></svg>' },
+          { name: "Tree", svg: '<svg viewBox="0 0 100 100"><rect x="44" y="58" width="12" height="32" rx="4" fill="#7a4a21"/><circle cx="50" cy="34" r="24" fill="#3f9e4d"/><circle cx="30" cy="48" r="16" fill="#4cb05e"/><circle cx="70" cy="48" r="16" fill="#359145"/><circle cx="42" cy="28" r="4" fill="#d93a2b"/><circle cx="60" cy="42" r="4" fill="#d93a2b"/><circle cx="50" cy="52" r="4" fill="#d93a2b"/></svg>' }
+        ];
+
+        var POSITIONS = [
+          "top left", "top middle", "top right",
+          "middle left", "center", "middle right",
+          "bottom left", "bottom middle", "bottom right"
+        ];
+        /* Pictures per round: grows slowly from 3 to 6 */
+        var ROUND_COUNTS = [3, 3, 3, 4, 4, 4, 5, 5, 6, 6];
+        var TOTAL_ROUNDS = 10;
+
+        var PRAISE = ["Well done!", "You found it!", "That's right!", "Great remembering!"];
+        var TRY_AGAIN = [
+          "That's okay. Try again.",
+          "Not that one. Have another try.",
+          "Good try. Try another square."
+        ];
+
+        var app = document.getElementById("app");
+        var gameScreen = document.getElementById("gameScreen");
+        var doneScreen = document.getElementById("doneScreen");
+        var roundLabel = document.getElementById("roundLabel");
+        var dotsBox = document.getElementById("dots");
+        var promptEl = document.getElementById("prompt");
+        var hintEl = document.getElementById("hint");
+        var grid = document.getElementById("grid");
+        var mainBtn = document.getElementById("mainBtn");
+        var againBtn = document.getElementById("againBtn");
+        var playAgainBtn = document.getElementById("playAgainBtn");
+
+        var round = 1;              /* 1..10 */
+        var phase = "study";        /* study | recall | correct | done */
+        var placed = [];            /* [{cell, pic}] for this round */
+        var target = null;          /* one entry of placed */
+        var triedCells = {};        /* cells tapped wrongly this round */
+
+        /* ---------- Soft chime (Web Audio, started on a tap) ---------- */
+        var audioCtx = null;
+        var masterGain = null;
+        function ensureAudio() {
+          try {
+            if (!audioCtx) {
+              var AC = window.AudioContext || window.webkitAudioContext;
+              if (!AC) return;
+              audioCtx = new AC();
+              masterGain = audioCtx.createGain();
+              masterGain.gain.value = 0.45;
+              masterGain.connect(audioCtx.destination);
+            }
+            if (audioCtx.state === "suspended") audioCtx.resume();
+          } catch (e) { /* sound is a bonus, never a blocker */ }
+        }
+        function note(freq, start, dur) {
+          var osc = audioCtx.createOscillator();
+          var g = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = freq;
+          g.gain.setValueAtTime(0.0001, start);
+          g.gain.exponentialRampToValueAtTime(0.5, start + 0.03);
+          g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+          osc.connect(g); g.connect(masterGain);
+          osc.start(start); osc.stop(start + dur + 0.05);
+        }
+        function chime() {
+          ensureAudio();
+          if (!audioCtx) return;
+          var t = audioCtx.currentTime;
+          note(659.25, t, 0.5);        /* E5 */
+          note(783.99, t + 0.14, 0.6); /* G5 */
+          note(1046.5, t + 0.28, 0.8); /* C6 */
+        }
+        function softTap() {
+          ensureAudio();
+          if (!audioCtx) return;
+          note(392, audioCtx.currentTime, 0.25); /* gentle low G4 */
+        }
+
+        /* ---------- Helpers ---------- */
+        function shuffle(arr) {
+          var a = arr.slice();
+          for (var i = a.length - 1; i > 0; i--) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+          }
+          return a;
+        }
+        function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+        function buildDots() {
+          dotsBox.innerHTML = "";
+          for (var i = 0; i < TOTAL_ROUNDS; i++) {
+            var d = document.createElement("span");
+            d.className = "dot";
+            dotsBox.appendChild(d);
+          }
+        }
+        function updateDots() {
+          var dots = dotsBox.children;
+          for (var i = 0; i < dots.length; i++) {
+            dots[i].className = "dot" + (i < round - 1 || phase === "done" ? " done" : (i === round - 1 ? " now" : ""));
+          }
+        }
+
+        function cellPictureHTML(pic) {
+          return '<span class="pic" aria-hidden="true">' + pic.svg + '</span>' +
+                 '<span class="word">' + pic.name + '</span>';
+        }
+
+        /* ---------- Round setup ---------- */
+        function startRound() {
+          phase = "study";
+          triedCells = {};
+          var count = ROUND_COUNTS[round - 1];
+          var pics = shuffle(PICTURES).slice(0, count);
+          var cells = shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8]).slice(0, count);
+          placed = cells.map(function (cell, i) { return { cell: cell, pic: pics[i] }; });
+          target = pick(placed);
+          render();
+        }
+
+        function render() {
+          app.setAttribute("data-phase", phase);
+          roundLabel.textContent = "Round " + round + " of " + TOTAL_ROUNDS;
+          updateDots();
+          grid.innerHTML = "";
+
+          if (phase === "study") {
+            var count = placed.length;
+            promptEl.textContent = "Look at the pictures.";
+            hintEl.textContent = "Take your time. " + count + " pictures to remember.";
+            placed.forEach(function (p) { /* filled below by cell index */ });
+            for (var i = 0; i < 9; i++) {
+              var entry = null;
+              placed.forEach(function (p) { if (p.cell === i) entry = p; });
+              var d = document.createElement("div");
+              if (entry) {
+                d.className = "cell filled";
+                d.setAttribute("role", "img");
+                d.setAttribute("aria-label", entry.pic.name + ", " + POSITIONS[i] + " square");
+                d.innerHTML = cellPictureHTML(entry.pic);
+              } else {
+                d.className = "cell";
+                d.setAttribute("aria-hidden", "true");
+              }
+              grid.appendChild(d);
+            }
+            mainBtn.textContent = "I am ready";
+            mainBtn.classList.remove("hidden");
+            againBtn.classList.add("hidden");
+          }
+
+          if (phase === "recall") {
+            promptEl.innerHTML = 'Where was the <span class="target-name">' + target.pic.name + "</span>?";
+            hintEl.textContent = "Tap the square where it was sitting.";
+            for (var j = 0; j < 9; j++) {
+              var b = document.createElement("button");
+              b.type = "button";
+              b.className = "cell" + (triedCells[j] ? " tried" : "");
+              b.setAttribute("aria-label", "The " + POSITIONS[j] + " square");
+              b.setAttribute("data-cell", String(j));
+              b.addEventListener("click", onCellTap);
+              grid.appendChild(b);
+            }
+            mainBtn.classList.add("hidden");
+            againBtn.classList.remove("hidden");
+          }
+
+          if (phase === "correct") {
+            for (var k = 0; k < 9; k++) {
+              var c = document.createElement("div");
+              if (k === target.cell) {
+                c.className = "cell revealed";
+                c.setAttribute("role", "img");
+                c.setAttribute("aria-label", target.pic.name + ", " + POSITIONS[k] + " square");
+                c.innerHTML = cellPictureHTML(target.pic);
+              } else {
+                c.className = "cell" + (triedCells[k] ? " tried" : "");
+                c.setAttribute("aria-hidden", "true");
+              }
+              grid.appendChild(c);
+            }
+            mainBtn.textContent = round === TOTAL_ROUNDS ? "Finish" : "Next round";
+            mainBtn.classList.remove("hidden");
+            againBtn.classList.add("hidden");
+          }
+        }
+
+        /* ---------- Play ---------- */
+        function onCellTap(ev) {
+          var cellIdx = parseInt(ev.currentTarget.getAttribute("data-cell"), 10);
+          if (phase !== "recall") return;
+          if (cellIdx === target.cell) {
+            phase = "correct";
+            chime();
+            render();
+            /* render() leaves the prompt alone in the correct phase */
+            promptEl.textContent = pick(PRAISE);
+            hintEl.textContent = "The " + target.pic.name + " was in the " + POSITIONS[target.cell] + " square.";
+          } else {
+            triedCells[cellIdx] = true;
+            softTap();
+            promptEl.innerHTML = 'Where was the <span class="target-name">' + target.pic.name + "</span>?";
+            hintEl.textContent = pick(TRY_AGAIN);
+            var btn = ev.currentTarget;
+            btn.classList.add("tried");
+            btn.classList.remove("shake");
+            void btn.offsetWidth; /* restart the little shake */
+            btn.classList.add("shake");
+          }
+        }
+
+        mainBtn.addEventListener("click", function () {
+          ensureAudio();
+          if (phase === "study") {
+            phase = "recall";
+            render();
+          } else if (phase === "correct") {
+            if (round === TOTAL_ROUNDS) {
+              phase = "done";
+              app.setAttribute("data-phase", "done");
+              updateDots();
+              gameScreen.classList.add("hidden");
+              doneScreen.classList.remove("hidden");
+              chime();
+            } else {
+              round += 1;
+              startRound();
+            }
+          }
+        });
+
+        againBtn.addEventListener("click", function () {
+          if (phase !== "recall") return;
+          phase = "study";
+          render();
+        });
+
+        playAgainBtn.addEventListener("click", function () {
+          ensureAudio();
+          round = 1;
+          doneScreen.classList.add("hidden");
+          gameScreen.classList.remove("hidden");
+          startRound();
+        });
+
+        /* ---------- Charm frame scaling ---------- */
+        function fitCharm() {
+          if (document.documentElement.dataset.hatchTarget !== "charm") return;
+          var s = Math.min(window.innerWidth, window.innerHeight) / 480;
+          app.style.transform = "translate(-50%, -50%) scale(" + s + ")";
+        }
+        window.addEventListener("resize", fitCharm);
+        document.addEventListener("contextmenu", function (e) {
+          if (document.documentElement.dataset.hatchTarget === "charm") e.preventDefault();
+        });
+
+        buildDots();
+        fitCharm();
+        startRound();
+      })();
+    </script>
+  </body>
+</html>

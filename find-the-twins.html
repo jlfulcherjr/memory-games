@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <script id="hatch-space-target">
+    (() => {
+      const params = new URLSearchParams(location.hash.slice(1));
+      const root = document.documentElement;
+      const target = params.get("hatch_target");
+      if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+      const widget = params.get("hatch_view") === "widget";
+      root.dataset.hatchView = widget ? "widget" : "app";
+      if (widget) {
+        root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+        root.dataset.hatchInstance = params.get("hatch_instance") || "";
+        const sizes = ["small", "medium", "large", "watch", "watch_round"];
+        root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+        const style = document.createElement("style");
+        style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+        document.head.prepend(style);
+      }
+    })();
+  </script>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Find the Twins</title>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      :root {
+        --bg: #e9f1f4;
+        --panel: #ffffff;
+        --panel-edge: #c9d8de;
+        --ink: #17303a;
+        --ink-soft: #47626e;
+        --accent: #0f766e;
+        --accent-ink: #ffffff;
+        --good: #15803d;
+        --good-bg: #dcf2e3;
+        --try-bg: #fdeeda;
+        --try-ink: #7c4a03;
+        --dot-off: #c3d3d9;
+        --shadow: 0 2px 10px rgba(23, 48, 58, 0.10);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0d171c;
+          --panel: #18262d;
+          --panel-edge: #33474f;
+          --ink: #eef6f8;
+          --ink-soft: #a9c0c8;
+          --accent: #2dd4bf;
+          --accent-ink: #06231f;
+          --good: #4ade80;
+          --good-bg: #14301f;
+          --try-bg: #3a2a10;
+          --try-ink: #fcd34d;
+          --dot-off: #33474f;
+          --shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: ui-rounded, "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #frame {
+        max-width: 620px;
+        margin: 0 auto;
+        padding: 20px 16px 28px;
+      }
+      h1 {
+        font-size: 2rem;
+        line-height: 1.15;
+        margin: 4px 0 6px;
+        letter-spacing: 0.01em;
+      }
+      .how {
+        font-size: 1.15rem;
+        line-height: 1.45;
+        color: var(--ink-soft);
+        margin: 0 0 16px;
+      }
+      .progress-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+      .round-label {
+        font-size: 1.05rem;
+        font-weight: 700;
+      }
+      .dots { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+      .dot {
+        width: 16px; height: 16px; border-radius: 50%;
+        background: var(--dot-off);
+      }
+      .dot.done { background: var(--accent); }
+
+      .grid {
+        display: grid;
+        gap: 12px;
+        grid-template-columns: repeat(var(--cols, 3), 1fr);
+      }
+      .grid[data-count="6"]  { --cols: 3; }
+      .grid[data-count="8"]  { --cols: 4; }
+      .grid[data-count="10"] { --cols: 5; }
+      .grid[data-count="12"] { --cols: 4; }
+      @media (max-width: 560px) {
+        .grid[data-count="10"] { --cols: 4; }
+        .grid[data-count="12"] { --cols: 4; }
+      }
+      .tile {
+        background: var(--panel);
+        border: 3px solid var(--panel-edge);
+        border-radius: 20px;
+        box-shadow: var(--shadow);
+        padding: 10px 6px 8px;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        aspect-ratio: 0.94;
+        font: inherit;
+        color: var(--ink);
+        touch-action: manipulation;
+      }
+      .tile svg { width: 72%; max-width: 96px; height: auto; }
+      .tile .tile-name { font-size: 1.05rem; font-weight: 700; line-height: 1.1; }
+      .tile:active { transform: scale(0.98); }
+      .tile:focus-visible, .big-btn:focus-visible, .small-btn:focus-visible {
+        outline: 4px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .tile.picked {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--accent), var(--shadow);
+      }
+      .tile.wrong {
+        border-color: var(--try-ink);
+        background: var(--try-bg);
+      }
+      .tile.found {
+        border-color: var(--good);
+        background: var(--good-bg);
+      }
+      .tile.dim { opacity: 0.45; }
+
+      .feedback {
+        min-height: 62px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        font-size: 1.25rem;
+        font-weight: 700;
+        line-height: 1.35;
+        padding: 10px 14px;
+        margin: 16px 0 0;
+        border-radius: 16px;
+      }
+      .feedback.good { background: var(--good-bg); color: var(--good); }
+      .feedback.try { background: var(--try-bg); color: var(--try-ink); }
+      .feedback.idle { color: var(--ink-soft); font-weight: 600; font-size: 1.1rem; }
+      .actions { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
+      .big-btn {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border: none;
+        border-radius: 18px;
+        font: inherit;
+        font-size: 1.35rem;
+        font-weight: 800;
+        padding: 18px 20px;
+        min-height: 64px;
+        cursor: pointer;
+        touch-action: manipulation;
+        width: 100%;
+      }
+      .big-btn:active { transform: scale(0.99); }
+      .small-btn {
+        background: none;
+        border: none;
+        color: var(--ink-soft);
+        font: inherit;
+        font-size: 1rem;
+        font-weight: 600;
+        text-decoration: underline;
+        padding: 10px;
+        min-height: 44px;
+        cursor: pointer;
+        align-self: center;
+      }
+      .finish {
+        background: var(--panel);
+        border: 2px solid var(--panel-edge);
+        border-radius: 20px;
+        box-shadow: var(--shadow);
+        text-align: center;
+        padding: 32px 20px;
+      }
+      .finish .big-star { font-size: 3.2rem; line-height: 1; }
+      .finish h2 { font-size: 1.8rem; margin: 12px 0 8px; }
+      .finish p { font-size: 1.15rem; color: var(--ink-soft); line-height: 1.5; margin: 0 0 22px; }
+      [hidden] { display: none !important; }
+      @keyframes pop {
+        0% { transform: scale(1); }
+        40% { transform: scale(1.1); }
+        100% { transform: scale(1); }
+      }
+      .tile.found svg { animation: pop 0.45s ease; }
+      @media (prefers-reduced-motion: reduce) {
+        .tile.found svg { animation: none; }
+        .tile:active, .big-btn:active { transform: none; }
+      }
+
+      /* ---------- Muse Charm: 480x480, never scrolls ---------- */
+      html[data-hatch-target="charm"] { color-scheme: dark only; }
+      html[data-hatch-target="charm"] body {
+        background: #000;
+        padding-bottom: 0;
+        overflow: hidden;
+      }
+      html[data-hatch-target="charm"] #frame {
+        position: fixed;
+        left: 50%; top: 50%;
+        width: 480px; height: 480px;
+        max-width: none;
+        margin: 0;
+        padding: 70px 52px 10px;
+        background: #0d171c;
+        color: #eef6f8;
+        --bg: #0d171c;
+        --panel: #18262d;
+        --panel-edge: #33474f;
+        --ink: #eef6f8;
+        --ink-soft: #a9c0c8;
+        --accent: #2dd4bf;
+        --accent-ink: #06231f;
+        --good: #4ade80;
+        --good-bg: #14301f;
+        --try-bg: #3a2a10;
+        --try-ink: #fcd34d;
+        --dot-off: #33474f;
+        transform-origin: center center;
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: manipulation;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      html[data-hatch-target="charm"] main {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 0;
+      }
+      html[data-hatch-target="charm"] h1 { display: none; }
+      html[data-hatch-target="charm"] .how { display: none; }
+      html[data-hatch-target="charm"] .progress-row { margin-bottom: 6px; flex-direction: column; align-items: center; gap: 4px; }
+      html[data-hatch-target="charm"] .dots { gap: 4px; justify-content: center; }
+      html[data-hatch-target="charm"] .dot { width: 10px; height: 10px; }
+      html[data-hatch-target="charm"] .round-label { font-size: 0.95rem; }
+      html[data-hatch-target="charm"] .grid {
+        gap: 8px;
+        flex: 1;
+        min-height: 0;
+        grid-template-rows: repeat(var(--rows, 2), 1fr);
+      }
+      html[data-hatch-target="charm"] .grid[data-count="6"]  { --cols: 3; --rows: 2; }
+      html[data-hatch-target="charm"] .grid[data-count="8"]  { --cols: 4; --rows: 2; }
+      html[data-hatch-target="charm"] .grid[data-count="10"] { --cols: 4; --rows: 3; }
+      html[data-hatch-target="charm"] .grid[data-count="12"] { --cols: 4; --rows: 3; }
+      html[data-hatch-target="charm"] .tile {
+        aspect-ratio: auto;
+        height: 100%;
+        padding: 4px;
+        border-radius: 14px;
+        gap: 0;
+      }
+      html[data-hatch-target="charm"] .tile svg { width: auto; height: 88%; max-width: 88%; }
+      html[data-hatch-target="charm"] .tile .tile-name { display: none; }
+      html[data-hatch-target="charm"] .feedback { min-height: 36px; font-size: 1rem; margin-top: 8px; padding: 5px 10px; flex: none; }
+      html[data-hatch-target="charm"] .feedback.idle { font-size: 0.95rem; }
+      html[data-hatch-target="charm"] .actions { margin-top: 8px; flex: none; }
+      html[data-hatch-target="charm"] .big-btn { min-height: 54px; font-size: 1.15rem; padding: 10px 16px; border-radius: 14px; }
+      html[data-hatch-target="charm"] .small-btn { display: none; }
+      html[data-hatch-target="charm"] .finish { padding: 20px 14px; margin: auto 0; }
+      html[data-hatch-target="charm"] .finish h2 { font-size: 1.5rem; }
+    </style>
+  </head>
+  <body>
+    <div id="frame">
+      <main id="gameView">
+        <h1>Find the Twins</h1>
+        <p class="how">Two of these pictures are exactly the same. All the others are different. Tap the two that match. There is no timer — take all the time you like.</p>
+
+        <div class="progress-row">
+          <span class="round-label" id="roundLabel">Round 1 of 10</span>
+          <span class="dots" id="dots" aria-hidden="true"></span>
+        </div>
+
+        <div class="grid" id="grid" role="group" aria-label="Pictures"></div>
+
+        <p class="feedback idle" id="feedback" role="status" aria-live="polite">Tap the two pictures that are the same.</p>
+
+        <div class="actions">
+          <button class="big-btn" id="nextBtn" type="button" hidden>Next round</button>
+          <button class="small-btn" id="restartBtn" type="button">Start over</button>
+        </div>
+      </main>
+
+      <section class="finish" id="finishView" hidden>
+        <div class="big-star" aria-hidden="true">★</div>
+        <h2>Well done!</h2>
+        <p>You found the twins in all 10 rounds.<br />Great work.</p>
+        <button class="big-btn" id="againBtn" type="button">Play again</button>
+      </section>
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        // Charm frame scaling
+        if (document.documentElement.dataset.hatchTarget === "charm") {
+          var frame = document.getElementById("frame");
+          var fit = function () {
+            var s = Math.min(window.innerWidth, window.innerHeight) / 480;
+            frame.style.transform = "translate(-50%, -50%) scale(" + s + ")";
+          };
+          fit();
+          window.addEventListener("resize", fit);
+          document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+        }
+
+        function svg(inner) {
+          return '<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">' + inner + "</svg>";
+        }
+
+        var PICTURES = [
+          { id: "apple", name: "Apple", art: svg(
+            '<path d="M50 32c0-8 3-14 9-18" fill="none" stroke="#7a4a21" stroke-width="5" stroke-linecap="round"/>' +
+            '<path d="M50 34c-4-8-16-12-24-6C16 35 15 52 21 66c5 12 15 22 21 22 3 0 5-1 8-1s5 1 8 1c6 0 16-10 21-22 6-14 5-31-5-38-8-6-20-2-24 6z" fill="#e03131" stroke="#8f1d1d" stroke-width="4" stroke-linejoin="round"/>' +
+            '<path d="M58 15c8-6 18-4 20 0-2 7-12 10-20 4z" fill="#2f9e44" stroke="#1c6630" stroke-width="3" stroke-linejoin="round"/>') },
+          { id: "orange", name: "Orange", art: svg(
+            '<circle cx="50" cy="57" r="33" fill="#f08c00" stroke="#a35c00" stroke-width="4"/>' +
+            '<path d="M50 26c0-4 1-7 4-10" fill="none" stroke="#7a4a21" stroke-width="4" stroke-linecap="round"/>' +
+            '<path d="M52 22c3-8 11-12 19-11-1 8-9 14-17 13z" fill="#2f9e44" stroke="#1c6630" stroke-width="3" stroke-linejoin="round"/>') },
+          { id: "grapes", name: "Grapes", art: svg(
+            '<path d="M50 22c0-5 2-9 6-12" fill="none" stroke="#7a4a21" stroke-width="4" stroke-linecap="round"/>' +
+            '<path d="M54 18c4-7 13-10 20-8-1 8-9 13-18 11z" fill="#2f9e44" stroke="#1c6630" stroke-width="3" stroke-linejoin="round"/>' +
+            '<circle cx="37" cy="40" r="11" fill="#7048c9" stroke="#472b87" stroke-width="3"/>' +
+            '<circle cx="63" cy="40" r="11" fill="#7048c9" stroke="#472b87" stroke-width="3"/>' +
+            '<circle cx="28" cy="58" r="11" fill="#7048c9" stroke="#472b87" stroke-width="3"/>' +
+            '<circle cx="50" cy="58" r="11" fill="#845ef7" stroke="#472b87" stroke-width="3"/>' +
+            '<circle cx="72" cy="58" r="11" fill="#7048c9" stroke="#472b87" stroke-width="3"/>' +
+            '<circle cx="39" cy="75" r="11" fill="#845ef7" stroke="#472b87" stroke-width="3"/>' +
+            '<circle cx="61" cy="75" r="11" fill="#7048c9" stroke="#472b87" stroke-width="3"/>' +
+            '<circle cx="50" cy="89" r="9" fill="#7048c9" stroke="#472b87" stroke-width="3"/>') },
+          { id: "cat", name: "Cat", art: svg(
+            '<path d="M28 40 L23 15 L47 27 Z" fill="#f59f00" stroke="#9a6200" stroke-width="4" stroke-linejoin="round"/>' +
+            '<path d="M72 40 L77 15 L53 27 Z" fill="#f59f00" stroke="#9a6200" stroke-width="4" stroke-linejoin="round"/>' +
+            '<path d="M31 34 L28 22 L40 29 Z" fill="#f8a5c2"/>' +
+            '<path d="M69 34 L72 22 L60 29 Z" fill="#f8a5c2"/>' +
+            '<circle cx="50" cy="58" r="31" fill="#fab005" stroke="#9a6200" stroke-width="4"/>' +
+            '<circle cx="39" cy="54" r="3.5" fill="#17303a"/>' +
+            '<circle cx="61" cy="54" r="3.5" fill="#17303a"/>' +
+            '<path d="M45 65 L55 65 L50 71 Z" fill="#e64980"/>' +
+            '<path d="M14 60 L30 62 M14 72 L30 68 M86 60 L70 62 M86 72 L70 68" stroke="#9a6200" stroke-width="3" stroke-linecap="round"/>') },
+          { id: "dog", name: "Dog", art: svg(
+            '<ellipse cx="19" cy="52" rx="10" ry="21" fill="#8a5a24"/>' +
+            '<ellipse cx="81" cy="52" rx="10" ry="21" fill="#8a5a24"/>' +
+            '<circle cx="50" cy="54" r="30" fill="#d9a066" stroke="#8a5a24" stroke-width="4"/>' +
+            '<circle cx="39" cy="48" r="3.5" fill="#17303a"/>' +
+            '<circle cx="61" cy="48" r="3.5" fill="#17303a"/>' +
+            '<ellipse cx="50" cy="67" rx="14" ry="10" fill="#f3e2c7"/>' +
+            '<ellipse cx="50" cy="62" rx="6.5" ry="5" fill="#17303a"/>' +
+            '<path d="M50 67 L50 72 M50 72 C46 76 42 76 40 73 M50 72 C54 76 58 76 60 73" fill="none" stroke="#8a5a24" stroke-width="3" stroke-linecap="round"/>') },
+          { id: "fish", name: "Fish", art: svg(
+            '<polygon points="72,50 94,29 94,71" fill="#f08c00" stroke="#a35c00" stroke-width="4" stroke-linejoin="round"/>' +
+            '<ellipse cx="44" cy="50" rx="36" ry="25" fill="#fd7e35" stroke="#a35c00" stroke-width="4"/>' +
+            '<path d="M38 28 C46 38 46 62 38 72" fill="none" stroke="#a35c00" stroke-width="4"/>' +
+            '<circle cx="28" cy="44" r="5.5" fill="#ffffff"/>' +
+            '<circle cx="29" cy="44" r="2.8" fill="#17303a"/>') },
+          { id: "bird", name: "Bird", art: svg(
+            '<polygon points="24,58 5,72 20,44" fill="#1864ab" stroke="#0b3d6b" stroke-width="3" stroke-linejoin="round"/>' +
+            '<ellipse cx="47" cy="57" rx="29" ry="25" fill="#4dabf7" stroke="#1864ab" stroke-width="4"/>' +
+            '<circle cx="68" cy="35" r="16" fill="#4dabf7" stroke="#1864ab" stroke-width="4"/>' +
+            '<polygon points="82,31 96,36 82,42" fill="#f2b705" stroke="#9a7403" stroke-width="3" stroke-linejoin="round"/>' +
+            '<ellipse cx="42" cy="59" rx="13" ry="9" fill="#1864ab"/>' +
+            '<circle cx="71" cy="32" r="3" fill="#17303a"/>') },
+          { id: "flower", name: "Flower", art: svg(
+            '<path d="M50 56 L50 90" stroke="#1c6630" stroke-width="5" stroke-linecap="round"/>' +
+            '<path d="M50 76 C42 76 36 71 35 64 C42 63 48 68 50 76z" fill="#2f9e44" stroke="#1c6630" stroke-width="3" stroke-linejoin="round"/>' +
+            '<circle cx="50" cy="22" r="11" fill="#f783ac" stroke="#c2255c" stroke-width="3"/>' +
+            '<circle cx="63" cy="31" r="11" fill="#f783ac" stroke="#c2255c" stroke-width="3"/>' +
+            '<circle cx="63" cy="47" r="11" fill="#f783ac" stroke="#c2255c" stroke-width="3"/>' +
+            '<circle cx="50" cy="54" r="11" fill="#f783ac" stroke="#c2255c" stroke-width="3"/>' +
+            '<circle cx="37" cy="47" r="11" fill="#f783ac" stroke="#c2255c" stroke-width="3"/>' +
+            '<circle cx="37" cy="31" r="11" fill="#f783ac" stroke="#c2255c" stroke-width="3"/>' +
+            '<circle cx="50" cy="38" r="9" fill="#f2b705" stroke="#9a7403" stroke-width="3"/>') },
+          { id: "sun", name: "Sun", art: svg(
+            '<path d="M50 6 L50 16 M50 84 L50 94 M6 50 L16 50 M84 50 L94 50 M19 19 L26 26 M74 74 L81 81 M81 19 L74 26 M26 74 L19 81" stroke="#e8a100" stroke-width="6" stroke-linecap="round"/>' +
+            '<circle cx="50" cy="50" r="23" fill="#ffd43b" stroke="#c78f00" stroke-width="4"/>' +
+            '<circle cx="42" cy="47" r="3" fill="#17303a"/>' +
+            '<circle cx="58" cy="47" r="3" fill="#17303a"/>' +
+            '<path d="M42 57 C46 61 54 61 58 57" fill="none" stroke="#17303a" stroke-width="3" stroke-linecap="round"/>') },
+          { id: "moon", name: "Moon", art: svg(
+            '<path d="M65 10 A40 40 0 1 0 65 90 A31 31 0 1 1 65 10 Z" fill="#ffd43b" stroke="#b8860b" stroke-width="4" stroke-linejoin="round"/>' +
+            '<polygon points="76,20 79,28 87,28 81,33 83,41 76,36 69,41 71,33 65,28 73,28" fill="#f2b705" stroke="#9a7403" stroke-width="2" stroke-linejoin="round"/>') },
+          { id: "star", name: "Star", art: svg(
+            '<polygon points="50,7 62,36 93,37 68,57 77,89 50,70 23,89 32,57 7,37 38,36" fill="#f2b705" stroke="#9a7403" stroke-width="4" stroke-linejoin="round"/>') },
+          { id: "heart", name: "Heart", art: svg(
+            '<path d="M50 87 C20 63 11 45 11 31 C11 18 21 9 32 9 C40 9 47 14 50 22 C53 14 60 9 68 9 C79 9 89 18 89 31 C89 45 80 63 50 87 Z" fill="#e64980" stroke="#9c2b55" stroke-width="4" stroke-linejoin="round"/>') },
+          { id: "tree", name: "Tree", art: svg(
+            '<rect x="44" y="60" width="12" height="28" fill="#8a5a24"/>' +
+            '<circle cx="50" cy="32" r="21" fill="#2f9e44" stroke="#1c6630" stroke-width="4"/>' +
+            '<circle cx="30" cy="50" r="16" fill="#37b24d" stroke="#1c6630" stroke-width="4"/>' +
+            '<circle cx="70" cy="50" r="16" fill="#2f9e44" stroke="#1c6630" stroke-width="4"/>') },
+          { id: "house", name: "House", art: svg(
+            '<rect x="25" y="48" width="50" height="38" fill="#ffe8cc" stroke="#a35c00" stroke-width="4"/>' +
+            '<polygon points="14,50 50,22 86,50" fill="#e03131" stroke="#8f1d1d" stroke-width="4" stroke-linejoin="round"/>' +
+            '<rect x="43" y="64" width="14" height="22" fill="#8a5a24"/>' +
+            '<circle cx="53" cy="76" r="1.8" fill="#ffd43b"/>') },
+          { id: "car", name: "Car", art: svg(
+            '<path d="M27 57 L35 38 L63 38 L72 57 Z" fill="#ffa8a8" stroke="#8f1d1d" stroke-width="4" stroke-linejoin="round"/>' +
+            '<rect x="49" y="40" width="4" height="15" fill="#8f1d1d"/>' +
+            '<rect x="9" y="55" width="82" height="19" rx="8" fill="#e03131" stroke="#8f1d1d" stroke-width="4"/>' +
+            '<circle cx="29" cy="75" r="10" fill="#343a40"/>' +
+            '<circle cx="71" cy="75" r="10" fill="#343a40"/>' +
+            '<circle cx="29" cy="75" r="4.5" fill="#ced4da"/>' +
+            '<circle cx="71" cy="75" r="4.5" fill="#ced4da"/>') },
+          { id: "boat", name: "Boat", art: svg(
+            '<path d="M50 16 L50 64" stroke="#7a4a21" stroke-width="4" stroke-linecap="round"/>' +
+            '<polygon points="54,20 54,60 80,60" fill="#ffffff" stroke="#868e96" stroke-width="3" stroke-linejoin="round"/>' +
+            '<polygon points="46,30 46,60 24,60" fill="#ffd8a8" stroke="#a35c00" stroke-width="3" stroke-linejoin="round"/>' +
+            '<path d="M12 66 L88 66 L77 85 L23 85 Z" fill="#c68a4b" stroke="#8a5a24" stroke-width="4" stroke-linejoin="round"/>') },
+          { id: "butterfly", name: "Butterfly", art: svg(
+            '<ellipse cx="29" cy="37" rx="17" ry="12" transform="rotate(-25 29 37)" fill="#b197fc" stroke="#5f3dc4" stroke-width="3"/>' +
+            '<ellipse cx="71" cy="37" rx="17" ry="12" transform="rotate(25 71 37)" fill="#b197fc" stroke="#5f3dc4" stroke-width="3"/>' +
+            '<ellipse cx="32" cy="65" rx="13" ry="10" transform="rotate(20 32 65)" fill="#9775fa" stroke="#5f3dc4" stroke-width="3"/>' +
+            '<ellipse cx="68" cy="65" rx="13" ry="10" transform="rotate(-20 68 65)" fill="#9775fa" stroke="#5f3dc4" stroke-width="3"/>' +
+            '<path d="M47 32 C42 24 36 20 30 18 M53 32 C58 24 64 20 70 18" fill="none" stroke="#343a40" stroke-width="3" stroke-linecap="round"/>' +
+            '<ellipse cx="50" cy="53" rx="5.5" ry="19" fill="#343a40"/>') },
+          { id: "balloon", name: "Balloon", art: svg(
+            '<path d="M50 70 C44 78 56 82 50 92" fill="none" stroke="#868e96" stroke-width="3" stroke-linecap="round"/>' +
+            '<ellipse cx="50" cy="36" rx="25" ry="29" fill="#e64980" stroke="#9c2b55" stroke-width="4"/>' +
+            '<polygon points="45,64 55,64 50,72" fill="#c2255c" stroke="#9c2b55" stroke-width="3" stroke-linejoin="round"/>' +
+            '<ellipse cx="41" cy="26" rx="6" ry="10" fill="#f8a5c2" opacity="0.7" transform="rotate(-15 41 26)"/>') }
+        ];
+
+        var TOTAL = 10;
+        // Tiles grow slowly: three rounds of 6, three of 8, two of 10, two of 12.
+        var COUNTS = [6, 6, 6, 8, 8, 8, 10, 10, 12, 12];
+        var PRAISE = [
+          "That's right! Well done.",
+          "Yes! You found them.",
+          "Great job! Those two match.",
+          "Perfect! That's the pair."
+        ];
+
+        var round = 0;
+        var twin = null;
+        var lastTwinId = null;
+        var firstPick = null; // { pic, btn }
+        var busy = false;
+        var locked = false;
+
+        var roundLabel = document.getElementById("roundLabel");
+        var dotsEl = document.getElementById("dots");
+        var gridEl = document.getElementById("grid");
+        var feedbackEl = document.getElementById("feedback");
+        var nextBtn = document.getElementById("nextBtn");
+        var restartBtn = document.getElementById("restartBtn");
+        var againBtn = document.getElementById("againBtn");
+        var gameView = document.getElementById("gameView");
+        var finishView = document.getElementById("finishView");
+
+        // Gentle sounds, created on first tap so the device allows them.
+        var audioCtx = null, masterGain = null;
+        function ensureAudio() {
+          if (audioCtx) { if (audioCtx.state === "suspended") audioCtx.resume(); return; }
+          try {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            audioCtx = new AC();
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = 0.45;
+            masterGain.connect(audioCtx.destination);
+          } catch (e) { audioCtx = null; }
+        }
+        function tone(freq, start, dur) {
+          if (!audioCtx || !masterGain) return;
+          var osc = audioCtx.createOscillator();
+          var g = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = freq;
+          var t = audioCtx.currentTime + start;
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(0.9, t + 0.03);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+          osc.connect(g); g.connect(masterGain);
+          osc.start(t); osc.stop(t + dur + 0.05);
+        }
+        function playCorrect() { tone(523.25, 0, 0.28); tone(783.99, 0.14, 0.4); }
+        function playTry() { tone(329.63, 0, 0.22); }
+
+        function shuffle(arr) {
+          var a = arr.slice();
+          for (var i = a.length - 1; i > 0; i--) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var t = a[i]; a[i] = a[j]; a[j] = t;
+          }
+          return a;
+        }
+
+        function renderDots() {
+          dotsEl.innerHTML = "";
+          for (var i = 0; i < TOTAL; i++) {
+            var d = document.createElement("span");
+            d.className = "dot" + (i < round ? " done" : "");
+            dotsEl.appendChild(d);
+          }
+        }
+
+        function setFeedback(text, kind) {
+          feedbackEl.textContent = text;
+          feedbackEl.className = "feedback " + kind;
+        }
+
+        function newRound() {
+          locked = false;
+          busy = false;
+          firstPick = null;
+          nextBtn.hidden = true;
+          var count = COUNTS[round];
+
+          // Pick the twin picture, not the same as last round's when we can help it.
+          var pool = PICTURES.filter(function (p) { return p.id !== lastTwinId; });
+          twin = pool[Math.floor(Math.random() * pool.length)];
+          lastTwinId = twin.id;
+
+          var others = shuffle(PICTURES.filter(function (p) { return p.id !== twin.id; })).slice(0, count - 2);
+          var tiles = shuffle([twin, twin].concat(others));
+
+          roundLabel.textContent = "Round " + (round + 1) + " of " + TOTAL;
+          renderDots();
+          setFeedback("Tap the two pictures that are the same.", "idle");
+
+          gridEl.setAttribute("data-count", String(count));
+          gridEl.innerHTML = "";
+          tiles.forEach(function (pic) {
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "tile";
+            btn.setAttribute("aria-label", pic.name);
+            btn.innerHTML = pic.art + '<span class="tile-name">' + pic.name + "</span>";
+            btn.addEventListener("click", function () { pick(pic, btn); });
+            gridEl.appendChild(btn);
+          });
+        }
+
+        function pick(pic, btn) {
+          ensureAudio();
+          if (locked || busy) return;
+
+          if (!firstPick) {
+            firstPick = { pic: pic, btn: btn };
+            btn.classList.add("picked");
+            btn.setAttribute("aria-pressed", "true");
+            setFeedback("You picked the " + pic.name + ". Now find the other " + pic.name + ".", "idle");
+            return;
+          }
+
+          if (btn === firstPick.btn) {
+            // Tapping the same tile again just puts it back.
+            btn.classList.remove("picked");
+            btn.removeAttribute("aria-pressed");
+            firstPick = null;
+            setFeedback("Tap the two pictures that are the same.", "idle");
+            return;
+          }
+
+          if (pic.id === firstPick.pic.id) {
+            // Found the twins.
+            locked = true;
+            round++;
+            var firstBtn = firstPick.btn;
+            firstPick = null;
+            firstBtn.classList.remove("picked");
+            firstBtn.classList.add("found");
+            btn.classList.add("found");
+            var buttons = gridEl.querySelectorAll(".tile");
+            buttons.forEach(function (b) {
+              b.disabled = true;
+              if (b !== btn && b !== firstBtn) b.classList.add("dim");
+            });
+            renderDots();
+            playCorrect();
+            if (navigator.vibrate) { try { navigator.vibrate(15); } catch (e) {} }
+            if (round >= TOTAL) {
+              setFeedback("That's right! You found the two " + twin.name + " pictures. That was the last round.", "good");
+              nextBtn.textContent = "See how you did";
+            } else {
+              var praise = PRAISE[Math.floor(Math.random() * PRAISE.length)];
+              setFeedback(praise + " You found the two " + twin.name + " pictures!", "good");
+              nextBtn.textContent = "Next round";
+            }
+            nextBtn.hidden = false;
+            nextBtn.focus();
+          } else {
+            // Not a match — kind words, both tiles go back, try again.
+            busy = true;
+            var a = firstPick.btn;
+            firstPick = null;
+            a.classList.remove("picked");
+            a.removeAttribute("aria-pressed");
+            a.classList.add("wrong");
+            btn.classList.add("wrong");
+            playTry();
+            setFeedback("Those two are different. That's okay — try again.", "try");
+            setTimeout(function () {
+              a.classList.remove("wrong");
+              btn.classList.remove("wrong");
+              busy = false;
+            }, 750);
+          }
+        }
+
+        nextBtn.addEventListener("click", function () {
+          ensureAudio();
+          if (round >= TOTAL) {
+            gameView.hidden = true;
+            finishView.hidden = false;
+            againBtn.focus();
+          } else {
+            newRound();
+          }
+        });
+
+        function startGame() {
+          round = 0;
+          lastTwinId = null;
+          finishView.hidden = true;
+          gameView.hidden = false;
+          newRound();
+        }
+
+        restartBtn.addEventListener("click", startGame);
+        againBtn.addEventListener("click", function () { ensureAudio(); startGame(); });
+
+        startGame();
+      })();
+    </script>
+  </body>
+</html>
