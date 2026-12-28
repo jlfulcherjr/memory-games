@@ -1,0 +1,764 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Number Slide</title>
+    <script id="hatch-space-target">
+      (() => {
+        const params = new URLSearchParams(location.hash.slice(1));
+        const root = document.documentElement;
+        const target = params.get("hatch_target");
+        if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+        const widget = params.get("hatch_view") === "widget";
+        root.dataset.hatchView = widget ? "widget" : "app";
+        if (widget) {
+          root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+          root.dataset.hatchInstance = params.get("hatch_instance") || "";
+          const sizes = ["small", "medium", "large", "watch", "watch_round"];
+          root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+          const style = document.createElement("style");
+          style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+          document.head.prepend(style);
+        }
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --bg: #e9edf2;
+        --panel: #ffffff;
+        --ink: #17293f;
+        --ink-soft: #51637a;
+        --tray: #22344d;
+        --tray-edge: #16263a;
+        --socket: #182a42;
+        --tile: #fdfcf7;
+        --tile-edge: #d9d4c3;
+        --tile-num: #17293f;
+        --home: #1e9e62;
+        --accent: #e8a020;
+        --accent-ink: #241a02;
+        --btn: #22344d;
+        --btn-ink: #ffffff;
+        --btn-soft: #d7dee8;
+        --btn-soft-ink: #22344d;
+        --win-bg: #dff5e9;
+        --win-ink: #0d5c36;
+        --shadow: 0 10px 30px rgba(23, 41, 63, 0.18);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #07090d;
+          --panel: #10161f;
+          --ink: #eef2f7;
+          --ink-soft: #9db0c4;
+          --tray: #182233;
+          --tray-edge: #0b111c;
+          --socket: #0a101b;
+          --tile: #f7f3e6;
+          --tile-edge: #c9c2ab;
+          --tile-num: #17293f;
+          --home: #2fbf7f;
+          --accent: #f2b33d;
+          --accent-ink: #241a02;
+          --btn: #2a3c58;
+          --btn-ink: #ffffff;
+          --btn-soft: #1c2839;
+          --btn-soft-ink: #dbe6f2;
+          --win-bg: #0f3524;
+          --win-ink: #7fe7b2;
+          --shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Nunito", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+        -webkit-tap-highlight-color: transparent;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button { font-family: inherit; cursor: pointer; }
+
+      /* ---------- App (phone / desktop) ---------- */
+      .app-view {
+        max-width: 560px;
+        margin: 0 auto;
+        padding: 22px 18px 34px;
+      }
+      .app-view h1 {
+        font-size: 34px;
+        font-weight: 900;
+        letter-spacing: 0.2px;
+        margin: 4px 0 6px;
+      }
+      .howto {
+        font-size: 17px;
+        line-height: 1.45;
+        color: var(--ink-soft);
+        margin: 0 0 18px;
+        max-width: 46ch;
+      }
+      .stats {
+        display: flex;
+        gap: 10px;
+        margin: 0 0 14px;
+      }
+      .stat {
+        flex: 1;
+        background: var(--panel);
+        border-radius: 14px;
+        padding: 8px 6px 10px;
+        text-align: center;
+        box-shadow: 0 2px 8px rgba(23, 41, 63, 0.08);
+      }
+      .stat .label {
+        display: block;
+        font-size: 12.5px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--ink-soft);
+      }
+      .stat .value {
+        display: block;
+        font-size: 26px;
+        font-weight: 900;
+        line-height: 1.15;
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* ---------- Board (shared) ---------- */
+      .tray {
+        position: relative;
+        background: var(--tray);
+        border: 3px solid var(--tray-edge);
+        border-radius: 20px;
+        box-shadow: var(--shadow), inset 0 2px 0 rgba(255, 255, 255, 0.08);
+        aspect-ratio: 1 / 1;
+        width: 100%;
+        touch-action: manipulation;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .socket {
+        position: absolute;
+        width: 33.3333%;
+        height: 33.3333%;
+        padding: 5px;
+      }
+      .socket i {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border-radius: 14px;
+        background: var(--socket);
+        box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.45);
+      }
+      .tile {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 33.3333%;
+        height: 33.3333%;
+        padding: 5px;
+        background: none;
+        border: 0;
+        transition: transform 160ms ease-in-out;
+        z-index: 2;
+      }
+      .tile .face {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        height: 100%;
+        border-radius: 14px;
+        background: var(--tile);
+        border-bottom: 5px solid var(--tile-edge);
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+        color: var(--tile-num);
+        font-weight: 900;
+        line-height: 1;
+      }
+      .tile:active .face { transform: translateY(2px); border-bottom-width: 3px; }
+      .tile.home .face { color: var(--home); }
+      .tile:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; border-radius: 14px; }
+      .app-view .tile .face { font-size: clamp(44px, 13vw, 68px); }
+      @media (prefers-reduced-motion: reduce) {
+        .tile { transition: none; }
+      }
+
+      .win-banner {
+        display: none;
+        margin: 16px 0 0;
+        background: var(--win-bg);
+        color: var(--win-ink);
+        border-radius: 16px;
+        padding: 16px 18px;
+        text-align: center;
+      }
+      .win-banner.show { display: block; }
+      .win-banner .big { font-size: 26px; font-weight: 900; display: block; margin-bottom: 2px; }
+      .win-banner .detail { font-size: 16.5px; font-weight: 700; }
+      .win-play {
+        display: block;
+        margin: 12px auto 0;
+        background: var(--accent);
+        color: var(--accent-ink);
+        border: 0;
+        border-radius: 12px;
+        font-weight: 900;
+        font-size: 18px;
+        min-height: 52px;
+        padding: 10px 30px;
+        box-shadow: 0 4px 0 rgba(0, 0, 0, 0.18);
+      }
+      .win-play:active { transform: translateY(2px); }
+
+      .controls {
+        display: flex;
+        gap: 10px;
+        margin-top: 16px;
+      }
+      .btn {
+        border: 0;
+        border-radius: 14px;
+        font-weight: 900;
+        min-height: 56px;
+        padding: 10px 18px;
+      }
+      .btn-new {
+        flex: 1.6;
+        background: var(--accent);
+        color: var(--accent-ink);
+        font-size: 20px;
+        box-shadow: 0 4px 0 rgba(0, 0, 0, 0.18);
+      }
+      .btn-soft {
+        flex: 1;
+        background: var(--btn-soft);
+        color: var(--btn-soft-ink);
+        font-size: 17px;
+      }
+      .btn:active { transform: translateY(2px); }
+      .btn:disabled { opacity: 0.45; cursor: default; transform: none; }
+
+      .goal {
+        margin-top: 22px;
+        background: var(--panel);
+        border-radius: 16px;
+        padding: 14px 16px 16px;
+        box-shadow: 0 2px 8px rgba(23, 41, 63, 0.08);
+      }
+      .goal h2 {
+        font-size: 13px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--ink-soft);
+        margin: 0 0 10px;
+      }
+      .goal-row { display: flex; gap: 6px; }
+      .goal-row + .goal-row { margin-top: 6px; }
+      .goal-cell {
+        flex: 1;
+        aspect-ratio: 1 / 1;
+        max-width: 52px;
+        border-radius: 9px;
+        background: var(--tile);
+        border-bottom: 3px solid var(--tile-edge);
+        color: var(--tile-num);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 22px;
+        font-weight: 900;
+      }
+      .goal-cell.blank {
+        background: var(--socket);
+        border-bottom: 3px solid transparent;
+        box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.4);
+      }
+      .goal-note { font-size: 15px; color: var(--ink-soft); margin: 10px 0 0; line-height: 1.4; }
+
+      .keep {
+        margin-top: 22px;
+        background: var(--panel);
+        border-radius: 16px;
+        padding: 14px 16px 16px;
+        box-shadow: 0 2px 8px rgba(23, 41, 63, 0.08);
+      }
+      .keep h2 {
+        font-size: 13px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--ink-soft);
+        margin: 0 0 10px;
+      }
+      .keep h3 { font-size: 17px; font-weight: 900; margin: 16px 0 6px; }
+      .keep-lead { font-size: 16px; line-height: 1.5; margin: 0; }
+      .keep-steps { margin: 0; padding-left: 24px; font-size: 16px; line-height: 1.5; }
+      .keep-steps li + li { margin-top: 5px; }
+      .keep-note { font-size: 15px; color: var(--ink-soft); margin: 14px 0 0; line-height: 1.45; }
+
+      /* ---------- Charm ---------- */
+      .charm-view { display: none; }
+      html[data-hatch-target="charm"] { color-scheme: dark only; }
+      html[data-hatch-target="charm"] body {
+        background: #000;
+        overflow: hidden;
+        padding-bottom: 0;
+      }
+      html[data-hatch-target="charm"] .app-view { display: none; }
+      html[data-hatch-target="charm"] .charm-view {
+        display: block;
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        width: 480px;
+        height: 480px;
+        background: #000;
+        color: #eef2f7;
+        touch-action: manipulation;
+        user-select: none;
+        -webkit-user-select: none;
+        overflow: hidden;
+      }
+      .charm-top {
+        position: absolute;
+        left: 76px;
+        right: 76px;
+        top: 20px;
+        height: 26px;
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+      }
+      .charm-stat { font-size: 17px; font-weight: 800; color: #9db0c4; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .charm-stat b { color: #eef2f7; font-weight: 900; font-size: 19px; }
+      .charm-view .tray {
+        position: absolute;
+        left: 96px;
+        top: 46px;
+        width: 288px;
+        height: 288px;
+        border-radius: 18px;
+      }
+      .charm-view .tile .face { font-size: 52px; }
+      .charm-view .socket { padding: 4px; }
+      .charm-view .tile { padding: 4px; }
+      .charm-win {
+        position: absolute;
+        left: 96px;
+        top: 150px;
+        width: 288px;
+        display: none;
+        background: #0f3524;
+        color: #7fe7b2;
+        border-radius: 16px;
+        padding: 14px 10px;
+        text-align: center;
+        z-index: 5;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+      }
+      .charm-win.show { display: block; }
+      .charm-win .big { display: block; font-size: 30px; font-weight: 900; }
+      .charm-win .detail { display: block; font-size: 17px; font-weight: 700; margin-top: 2px; }
+      .charm-controls {
+        position: absolute;
+        left: 48px;
+        right: 48px;
+        top: 346px;
+        height: 86px;
+        display: flex;
+        gap: 12px;
+      }
+      .charm-controls .btn { min-height: 86px; border-radius: 16px; }
+      .charm-controls .btn-new { font-size: 24px; }
+      .charm-controls .btn-soft { font-size: 20px; background: #1c2839; color: #dbe6f2; }
+    </style>
+  </head>
+  <body>
+    <!-- ============ APP VIEW (phone / desktop) ============ -->
+    <main class="app-view">
+      <h1>Number Slide</h1>
+      <p class="howto">
+        The old sliding puzzle: eight numbered tiles and one empty space.
+        Tap a tile next to the empty space and it slides in. Work the tiles
+        around until the numbers read 1 to 8 in order, with the empty space
+        in the bottom-right corner.
+      </p>
+
+      <div class="stats" aria-label="Game progress">
+        <div class="stat"><span class="label">Moves</span><span class="value js-moves">0</span></div>
+        <div class="stat"><span class="label">Time</span><span class="value js-time">0:00</span></div>
+        <div class="stat"><span class="label">In place</span><span class="value"><span class="js-home">0</span>/8</span></div>
+      </div>
+
+      <div class="tray js-board" role="group" aria-label="Number slide board"></div>
+
+      <div class="win-banner js-win" role="status">
+        <span class="big">You did it!</span>
+        <span class="detail js-win-detail"></span>
+        <button class="win-play js-new" type="button">Play again</button>
+      </div>
+
+      <div class="controls">
+        <button class="btn btn-new js-new" type="button">New game</button>
+        <button class="btn btn-soft js-undo" type="button">Undo</button>
+        <button class="btn btn-soft js-sound" type="button" aria-pressed="true">Sound: On</button>
+      </div>
+
+      <section class="goal" aria-label="What the finished puzzle looks like">
+        <h2>The finished puzzle</h2>
+        <div class="goal-row">
+          <span class="goal-cell">1</span><span class="goal-cell">2</span><span class="goal-cell">3</span>
+        </div>
+        <div class="goal-row">
+          <span class="goal-cell">4</span><span class="goal-cell">5</span><span class="goal-cell">6</span>
+        </div>
+        <div class="goal-row">
+          <span class="goal-cell">7</span><span class="goal-cell">8</span><span class="goal-cell blank" aria-label="Empty space"></span>
+        </div>
+        <p class="goal-note">Tip: a tile with a green number is already home. You can also tap any tile in the same row or column as the empty space — the whole row slides. On a keyboard, use the arrow keys.</p>
+      </section>
+
+      <section class="keep" aria-label="Keep this game on your phone and play it again">
+        <h2>Keep this game — play again anytime</h2>
+        <p class="keep-lead">
+          The game is not one-and-done. To start a fresh puzzle, tap
+          <strong>New game</strong> below the board — or <strong>Play again</strong>
+          when you win. And you don't have to hunt for the link every time:
+          save the game to your home screen once, and it sits there like an
+          app, ready whenever you are.
+        </p>
+        <h3>On an iPhone</h3>
+        <ol class="keep-steps">
+          <li>Open this game in <strong>Safari</strong>. If you got here from Messenger, tap the <strong>&#8943;</strong> menu in Messenger and choose <strong>Open in Safari</strong> first.</li>
+          <li>Tap the <strong>Share</strong> button — the square with an arrow pointing up — at the bottom of the screen.</li>
+          <li>Scroll down in the list and tap <strong>Add to Home Screen</strong>.</li>
+          <li>Tap <strong>Add</strong>. Number Slide now has its own icon on your home screen — tap it anytime to play.</li>
+        </ol>
+        <h3>On an Android phone</h3>
+        <ol class="keep-steps">
+          <li>Open this game in <strong>Chrome</strong>. If you got here from Messenger, tap the <strong>&#8942;</strong> menu in Messenger and choose <strong>Open in Chrome</strong> first.</li>
+          <li>Tap the <strong>&#8942;</strong> menu at the top right of Chrome.</li>
+          <li>Tap <strong>Add to Home screen</strong> (on some phones it says <strong>Install app</strong>).</li>
+          <li>Tap <strong>Add</strong>. Number Slide now has its own icon on your home screen — tap it anytime to play.</li>
+        </ol>
+        <p class="keep-note">Rather not add the icon? The link still works — tap it again in your messages anytime and the game opens fresh.</p>
+      </section>
+    </main>
+
+    <!-- ============ CHARM VIEW ============ -->
+    <section class="charm-view" id="charmView" aria-label="Number Slide for Charm">
+      <div class="charm-top">
+        <span class="charm-stat">Moves <b class="js-moves">0</b></span>
+        <span class="charm-stat">Time <b class="js-time">0:00</b></span>
+      </div>
+
+      <div class="tray js-board" role="group" aria-label="Number slide board"></div>
+
+      <div class="charm-win js-win" role="status">
+        <span class="big">You did it!</span>
+        <span class="detail js-win-detail"></span>
+      </div>
+
+      <div class="charm-controls">
+        <button class="btn btn-soft js-undo" type="button">Undo</button>
+        <button class="btn btn-new js-new" type="button">New game</button>
+      </div>
+    </section>
+
+    <script>
+      (function () {
+        "use strict";
+
+        var SOLVED = [1, 2, 3, 4, 5, 6, 7, 8, 0];
+        var state = {
+          tiles: SOLVED.slice(),
+          moves: 0,
+          seconds: 0,
+          started: false,
+          won: false,
+          history: [],
+          sound: true
+        };
+        var timerId = null;
+        var audioCtx = null;
+
+        function rowOf(i) { return Math.floor(i / 3); }
+        function colOf(i) { return i % 3; }
+        function blankIndex() { return state.tiles.indexOf(0); }
+        function isSolved() {
+          for (var i = 0; i < 9; i++) if (state.tiles[i] !== SOLVED[i]) return false;
+          return true;
+        }
+        function homeCount() {
+          var n = 0;
+          for (var v = 1; v <= 8; v++) if (state.tiles[v - 1] === v) n++;
+          return n;
+        }
+        function fmtTime(s) {
+          var m = Math.floor(s / 60);
+          var r = s % 60;
+          return m + ":" + (r < 10 ? "0" : "") + r;
+        }
+
+        /* ----- sound (one master gain, created inside a tap) ----- */
+        function ensureAudio() {
+          if (!state.sound) return null;
+          try {
+            if (!audioCtx) {
+              var AC = window.AudioContext || window.webkitAudioContext;
+              if (!AC) return null;
+              audioCtx = new AC();
+            }
+            if (audioCtx.state === "suspended") audioCtx.resume();
+            return audioCtx;
+          } catch (e) { return null; }
+        }
+        function tone(freq, startIn, dur, type) {
+          var ctx = ensureAudio();
+          if (!ctx) return;
+          var t = ctx.currentTime + startIn;
+          var osc = ctx.createOscillator();
+          var gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.45, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          osc.type = type || "triangle";
+          osc.frequency.setValueAtTime(freq, t);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + dur + 0.02);
+        }
+        function clickSound() { tone(540, 0, 0.07, "triangle"); }
+        function winSound() {
+          tone(523, 0, 0.14, "triangle");
+          tone(659, 0.12, 0.14, "triangle");
+          tone(784, 0.24, 0.22, "triangle");
+        }
+        function buzz(ms) {
+          try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
+        }
+
+        /* ----- boards ----- */
+        var boards = [];
+        function buildBoards() {
+          var trays = document.querySelectorAll(".js-board");
+          for (var b = 0; b < trays.length; b++) {
+            var tray = trays[b];
+            var sockets = [];
+            var i, s;
+            for (i = 0; i < 9; i++) {
+              s = document.createElement("div");
+              s.className = "socket";
+              s.style.transform = "translate(" + colOf(i) * 100 + "%, " + rowOf(i) * 100 + "%)";
+              s.innerHTML = "<i></i>";
+              tray.appendChild(s);
+              sockets.push(s);
+            }
+            var tileEls = {};
+            for (var v = 1; v <= 8; v++) {
+              (function (value) {
+                var btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "tile";
+                btn.setAttribute("aria-label", "Tile " + value);
+                btn.innerHTML = '<span class="face">' + value + "</span>";
+                btn.addEventListener("click", function () { tapTile(value); });
+                tray.appendChild(btn);
+                tileEls[value] = btn;
+              })(v);
+            }
+            boards.push({ tray: tray, tileEls: tileEls });
+          }
+        }
+
+        function render() {
+          var i, v, idx;
+          for (var b = 0; b < boards.length; b++) {
+            var board = boards[b];
+            for (v = 1; v <= 8; v++) {
+              idx = state.tiles.indexOf(v);
+              var el = board.tileEls[v];
+              el.style.transform = "translate(" + colOf(idx) * 100 + "%, " + rowOf(idx) * 100 + "%)";
+              if (idx === v - 1) el.classList.add("home"); else el.classList.remove("home");
+            }
+          }
+          var movesEls = document.querySelectorAll(".js-moves");
+          for (i = 0; i < movesEls.length; i++) movesEls[i].textContent = state.moves;
+          var timeEls = document.querySelectorAll(".js-time");
+          for (i = 0; i < timeEls.length; i++) timeEls[i].textContent = fmtTime(state.seconds);
+          var homeEls = document.querySelectorAll(".js-home");
+          for (i = 0; i < homeEls.length; i++) homeEls[i].textContent = homeCount();
+          var undoBtns = document.querySelectorAll(".js-undo");
+          for (i = 0; i < undoBtns.length; i++) undoBtns[i].disabled = state.history.length === 0;
+          var winEls = document.querySelectorAll(".js-win");
+          for (i = 0; i < winEls.length; i++) {
+            if (state.won) winEls[i].classList.add("show"); else winEls[i].classList.remove("show");
+          }
+          if (state.won) {
+            var detail = "Finished in " + state.moves + (state.moves === 1 ? " move" : " moves") + " · " + fmtTime(state.seconds) + ". Tap Play again (or New game) to shuffle a fresh puzzle.";
+            var dEls = document.querySelectorAll(".js-win-detail");
+            for (i = 0; i < dEls.length; i++) dEls[i].textContent = detail;
+          }
+        }
+
+        /* ----- timer ----- */
+        function startTimer() {
+          if (timerId !== null) return;
+          timerId = setInterval(function () {
+            state.seconds++;
+            var timeEls = document.querySelectorAll(".js-time");
+            for (var i = 0; i < timeEls.length; i++) timeEls[i].textContent = fmtTime(state.seconds);
+          }, 1000);
+        }
+        function stopTimer() {
+          if (timerId !== null) { clearInterval(timerId); timerId = null; }
+        }
+
+        /* ----- moves ----- */
+        function tapTile(value) {
+          if (state.won) return;
+          var idx = state.tiles.indexOf(value);
+          var blank = blankIndex();
+          var sameRow = rowOf(idx) === rowOf(blank);
+          var sameCol = colOf(idx) === colOf(blank);
+          if (!sameRow && !sameCol) { buzz(8); return; }
+
+          state.history.push({ tiles: state.tiles.slice(), moves: state.moves });
+          if (state.history.length > 200) state.history.shift();
+
+          /* Slide every tile between the tapped one and the blank one step
+             toward the blank, starting with the tile nearest the blank. */
+          var step = sameRow
+            ? (idx < blank ? 1 : -1)
+            : (idx < blank ? 3 : -3);
+          var path = [];
+          var p = idx;
+          while (p !== blank) { path.push(p); p += step; }
+          for (var k = path.length - 1; k >= 0; k--) {
+            var fromIdx = path[k];
+            var toIdx = fromIdx + step;
+            state.tiles[toIdx] = state.tiles[fromIdx];
+            state.tiles[fromIdx] = 0;
+          }
+          var slid = path.length;
+
+          state.moves += slid;
+          if (!state.started) { state.started = true; startTimer(); }
+          clickSound();
+          buzz(10);
+          if (isSolved()) {
+            state.won = true;
+            stopTimer();
+            winSound();
+            buzz(30);
+          }
+          render();
+        }
+
+        function undo() {
+          if (state.history.length === 0) return;
+          var prev = state.history.pop();
+          state.tiles = prev.tiles.slice();
+          state.moves = prev.moves;
+          state.won = false;
+          clickSound();
+          render();
+        }
+
+        function newGame() {
+          stopTimer();
+          state.tiles = SOLVED.slice();
+          state.moves = 0;
+          state.seconds = 0;
+          state.started = false;
+          state.won = false;
+          state.history = [];
+          /* Shuffle by making random legal moves from the solved board:
+             always solvable, and never the reverse of the last move. */
+          var blank = 8;
+          var lastBlank = -1;
+          var steps = 90;
+          for (var s = 0; s < steps; s++) {
+            var options = [];
+            var r = rowOf(blank), c = colOf(blank);
+            if (r > 0) options.push(blank - 3);
+            if (r < 2) options.push(blank + 3);
+            if (c > 0) options.push(blank - 1);
+            if (c < 2) options.push(blank + 1);
+            options = options.filter(function (o) { return o !== lastBlank; });
+            var pick = options[Math.floor(Math.random() * options.length)];
+            state.tiles[blank] = state.tiles[pick];
+            state.tiles[pick] = 0;
+            lastBlank = blank;
+            blank = pick;
+          }
+          if (isSolved()) { newGame(); return; }
+          ensureAudio();
+          render();
+        }
+
+        /* ----- controls ----- */
+        function bindControls() {
+          var news = document.querySelectorAll(".js-new");
+          for (var i = 0; i < news.length; i++) news[i].addEventListener("click", newGame);
+          var undos = document.querySelectorAll(".js-undo");
+          for (i = 0; i < undos.length; i++) undos[i].addEventListener("click", undo);
+          var sounds = document.querySelectorAll(".js-sound");
+          for (i = 0; i < sounds.length; i++) {
+            sounds[i].addEventListener("click", function () {
+              state.sound = !state.sound;
+              var btns = document.querySelectorAll(".js-sound");
+              for (var j = 0; j < btns.length; j++) {
+                btns[j].textContent = state.sound ? "Sound: On" : "Sound: Off";
+                btns[j].setAttribute("aria-pressed", state.sound ? "true" : "false");
+              }
+              if (state.sound) clickSound();
+            });
+          }
+          document.addEventListener("keydown", function (e) {
+            if (state.won) return;
+            var blank = blankIndex();
+            var r = rowOf(blank), c = colOf(blank);
+            var target = -1;
+            if (e.key === "ArrowUp" && r < 2) target = blank + 3;
+            else if (e.key === "ArrowDown" && r > 0) target = blank - 3;
+            else if (e.key === "ArrowLeft" && c < 2) target = blank + 1;
+            else if (e.key === "ArrowRight" && c > 0) target = blank - 1;
+            if (target >= 0) { e.preventDefault(); tapTile(state.tiles[target]); }
+          });
+        }
+
+        /* ----- charm frame scaling ----- */
+        function fitCharm() {
+          if (document.documentElement.dataset.hatchTarget !== "charm") return;
+          var frame = document.getElementById("charmView");
+          if (!frame) return;
+          var s = Math.min(window.innerWidth, window.innerHeight) / 480;
+          frame.style.transform = "translate(-50%, -50%) scale(" + s + ")";
+        }
+
+        buildBoards();
+        bindControls();
+        newGame();
+        fitCharm();
+        window.addEventListener("resize", fitCharm);
+        document.addEventListener("contextmenu", function (e) {
+          if (document.documentElement.dataset.hatchTarget === "charm") e.preventDefault();
+        });
+      })();
+    </script>
+  </body>
+</html>

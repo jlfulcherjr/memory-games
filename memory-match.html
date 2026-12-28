@@ -1,0 +1,786 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <script id="hatch-space-target">
+      (() => {
+        const params = new URLSearchParams(location.hash.slice(1));
+        const root = document.documentElement;
+        const target = params.get("hatch_target");
+        if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+        const widget = params.get("hatch_view") === "widget";
+        root.dataset.hatchView = widget ? "widget" : "app";
+        if (widget) {
+          root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+          root.dataset.hatchInstance = params.get("hatch_instance") || "";
+          const sizes = ["small", "medium", "large", "watch", "watch_round"];
+          root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+          const style = document.createElement("style");
+          style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+          document.head.prepend(style);
+        }
+      })();
+    </script>
+    <!-- Empty inline icon: stops the browser fetching /favicon.ico, which
+         lives outside the artifact's routes and 404s. -->
+    <link rel="icon" href="data:," />
+    <title>Memory Match</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #dcebf2;
+        --bg-deep: #c3dcea;
+        --ink: #123140;
+        --ink-soft: #40606f;
+        --panel: #ffffff;
+        --panel-line: #b9d2de;
+        --accent: #e4572e;
+        --accent-ink: #ffffff;
+        --gold: #f5a800;
+        --card-face: #ffffff;
+        --card-line: #a9c6d4;
+        --card-back-a: #0f5e6e;
+        --card-back-b: #0a4250;
+        --card-back-mark: #7fd4de;
+        --matched-ring: #2a9d5f;
+        --shadow: 0 10px 24px rgba(10, 50, 66, 0.18);
+        --seg-bg: #eef6fa;
+        --seg-on: #0f5e6e;
+        --seg-on-ink: #ffffff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #06222c;
+          --bg-deep: #04161d;
+          --ink: #eaf6f8;
+          --ink-soft: #a8c8d2;
+          --panel: #0d303e;
+          --panel-line: #1d4a5c;
+          --accent: #ff7a59;
+          --accent-ink: #1c0f08;
+          --gold: #ffc53d;
+          --card-face: #12404f;
+          --card-line: #256276;
+          --card-back-a: #11707f;
+          --card-back-b: #0a4a5c;
+          --card-back-mark: #9be3ea;
+          --matched-ring: #3ddc84;
+          --shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+          --seg-bg: #0a2a37;
+          --seg-on: #7fd4de;
+          --seg-on-ink: #06222c;
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        font-family: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+        background: linear-gradient(180deg, var(--bg) 0%, var(--bg-deep) 100%);
+        background-attachment: fixed;
+        color: var(--ink);
+        min-height: 100vh;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button { font-family: inherit; cursor: pointer; }
+
+      .frame {
+        position: relative;
+        max-width: 600px;
+        margin: 0 auto;
+        padding: 28px 20px 40px;
+      }
+
+      /* ---------- App (phone / desktop) header ---------- */
+      .app-head { text-align: center; margin-bottom: 18px; }
+      .app-head h1 {
+        font-family: "Baloo 2", "Nunito", sans-serif;
+        font-size: clamp(2rem, 7vw, 2.9rem);
+        font-weight: 800;
+        letter-spacing: 0.01em;
+        margin: 0 0 4px;
+      }
+      .app-head p { margin: 0; color: var(--ink-soft); font-size: 1.05rem; font-weight: 600; }
+
+      .difficulty {
+        display: flex;
+        justify-content: center;
+        margin: 0 auto 18px;
+      }
+      .difficulty .seg {
+        display: inline-flex;
+        background: var(--seg-bg);
+        border: 1.5px solid var(--panel-line);
+        border-radius: 999px;
+        padding: 4px;
+        gap: 4px;
+      }
+      .difficulty button {
+        border: 0;
+        background: transparent;
+        color: var(--ink-soft);
+        font-weight: 800;
+        font-size: 0.98rem;
+        padding: 10px 18px;
+        min-height: 44px;
+        border-radius: 999px;
+      }
+      .difficulty button[aria-pressed="true"] {
+        background: var(--seg-on);
+        color: var(--seg-on-ink);
+      }
+      .difficulty button small { display: block; font-size: 0.72rem; font-weight: 700; opacity: 0.85; }
+
+      /* ---------- Top bar (stats + new game) ---------- */
+      .topbar {
+        display: flex;
+        align-items: stretch;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+      .stats { display: flex; gap: 10px; flex: 1; }
+      .stat {
+        flex: 1;
+        background: var(--panel);
+        border: 1.5px solid var(--panel-line);
+        border-radius: 16px;
+        padding: 8px 6px 6px;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+      .stat-label {
+        font-size: 0.72rem;
+        font-weight: 800;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+        color: var(--ink-soft);
+      }
+      .stat-value {
+        font-family: "Baloo 2", "Nunito", sans-serif;
+        font-size: 1.55rem;
+        font-weight: 700;
+        line-height: 1.1;
+      }
+      .new-btn {
+        border: 0;
+        border-radius: 16px;
+        background: var(--accent);
+        color: var(--accent-ink);
+        font-weight: 800;
+        font-size: 1rem;
+        padding: 10px 18px;
+        min-height: 52px;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        box-shadow: var(--shadow);
+      }
+      .new-btn:active { transform: scale(0.97); }
+      .new-btn .spin { font-size: 1.3rem; line-height: 1; }
+
+      /* ---------- Board ---------- */
+      .board {
+        display: grid;
+        grid-template-columns: repeat(var(--cols, 4), 1fr);
+        gap: 10px;
+      }
+      @media (max-width: 560px) {
+        .board { grid-template-columns: repeat(var(--cols-sm, var(--cols, 4)), 1fr); gap: 8px; }
+        .frame { padding: 20px 14px 32px; }
+      }
+      .card {
+        display: block;
+        width: 100%;
+        border: 0;
+        padding: 0;
+        background: transparent;
+        aspect-ratio: 1 / 1;
+        perspective: 700px;
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+      }
+      .card-inner {
+        display: block;
+        position: relative;
+        width: 100%;
+        height: 100%;
+        transform-style: preserve-3d;
+        transition: transform 0.38s cubic-bezier(0.3, 0.6, 0.4, 1);
+      }
+      .card.flipped .card-inner, .card.matched .card-inner { transform: rotateY(180deg); }
+      .face {
+        position: absolute;
+        inset: 0;
+        border-radius: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
+        overflow: hidden;
+      }
+      .face.back {
+        background:
+          radial-gradient(circle at 50% 50%, rgba(255,255,255,0.10) 0 26%, transparent 27%),
+          repeating-linear-gradient(45deg, rgba(255,255,255,0.05) 0 8px, transparent 8px 16px),
+          linear-gradient(150deg, var(--card-back-a), var(--card-back-b));
+        border: 2px solid rgba(255, 255, 255, 0.14);
+        color: var(--card-back-mark);
+      }
+      .face.back svg { width: 52%; height: 52%; opacity: 0.9; }
+      .face.front {
+        background: var(--card-face);
+        border: 2px solid var(--card-line);
+        transform: rotateY(180deg);
+      }
+      .face.front svg { width: 68%; height: 68%; }
+      .card.matched .face.front {
+        border-color: var(--matched-ring);
+        box-shadow: inset 0 0 0 2px var(--matched-ring);
+      }
+      .card.matched { cursor: default; }
+      @keyframes matchpop {
+        0% { transform: rotateY(180deg) scale(1); }
+        45% { transform: rotateY(180deg) scale(1.09); }
+        100% { transform: rotateY(180deg) scale(1); }
+      }
+      .card.just-matched .card-inner { animation: matchpop 0.35s ease; }
+      @media (prefers-reduced-motion: reduce) {
+        .card-inner { transition: none; }
+        .card.just-matched .card-inner { animation: none; }
+      }
+
+      .best-line {
+        text-align: center;
+        color: var(--ink-soft);
+        font-weight: 700;
+        margin: 16px 0 0;
+        min-height: 1.4em;
+      }
+
+      /* ---------- Keep-it panel (home screen steps + play again) ---------- */
+      .keep-panel {
+        margin-top: 22px;
+        background: var(--panel);
+        border: 1.5px solid var(--panel-line);
+        border-radius: 20px;
+        padding: 20px 22px 10px;
+        text-align: left;
+      }
+      .keep-panel h2 {
+        font-family: "Baloo 2", "Nunito", sans-serif;
+        font-size: 1.35rem;
+        margin: 0 0 6px;
+      }
+      .keep-panel h3 {
+        font-size: 1rem;
+        font-weight: 800;
+        margin: 16px 0 4px;
+      }
+      .keep-panel p {
+        margin: 0 0 12px;
+        color: var(--ink-soft);
+        font-weight: 600;
+        line-height: 1.5;
+      }
+      .keep-panel ol {
+        margin: 0 0 12px;
+        padding-left: 22px;
+        color: var(--ink-soft);
+        font-weight: 600;
+        line-height: 1.5;
+      }
+      .keep-panel ol li { margin-bottom: 4px; }
+      .keep-panel strong { color: var(--ink); }
+
+      /* ---------- Win overlay ---------- */
+      .win-overlay {
+        position: absolute;
+        inset: 0;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        background: rgba(3, 24, 32, 0.55);
+        z-index: 5;
+        padding: 20px;
+      }
+      .win-overlay.show { display: flex; }
+      .win-panel {
+        background: var(--panel);
+        border: 1.5px solid var(--panel-line);
+        border-radius: 24px;
+        box-shadow: var(--shadow);
+        padding: 26px 28px 24px;
+        text-align: center;
+        max-width: 400px;
+        width: 100%;
+      }
+      .win-panel h2 {
+        font-family: "Baloo 2", "Nunito", sans-serif;
+        font-size: 2rem;
+        margin: 0 0 2px;
+      }
+      .win-stars { display: flex; justify-content: center; gap: 6px; margin: 8px 0 6px; }
+      .win-stars svg { width: 40px; height: 40px; color: var(--panel-line); }
+      .win-stars svg.on { color: var(--gold); }
+      .win-stats { color: var(--ink-soft); font-weight: 700; font-size: 1.05rem; margin: 4px 0 18px; }
+      .win-stats strong { color: var(--ink); }
+      .play-again {
+        border: 0;
+        border-radius: 999px;
+        background: var(--accent);
+        color: var(--accent-ink);
+        font-weight: 800;
+        font-size: 1.1rem;
+        padding: 14px 34px;
+        min-height: 54px;
+        box-shadow: var(--shadow);
+      }
+      .play-again:active { transform: scale(0.97); }
+
+      /* ================================================================
+         CHARM — 480×480 fixed frame, dark only, no scroll.
+         Safe box x 48–432, y 48–432; camera zone x 176–304, y 0–64
+         stays clear (content starts at y 68).
+         ================================================================ */
+      html[data-hatch-target="charm"] { color-scheme: dark only; }
+      html[data-hatch-target="charm"] body {
+        background: #000;
+        min-height: 0;
+        padding-bottom: 0;
+        overflow: hidden;
+      }
+      html[data-hatch-target="charm"] .frame {
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        width: 480px;
+        height: 480px;
+        max-width: none;
+        margin: 0;
+        padding: 68px 48px 40px;
+        background: #04161d;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: manipulation;
+      }
+      html[data-hatch-target="charm"] .app-only { display: none !important; }
+      html[data-hatch-target="charm"] .topbar {
+        flex: 0 0 auto;
+        height: 92px;
+        margin-bottom: 14px;
+        align-items: stretch;
+      }
+      html[data-hatch-target="charm"] .stats { gap: 12px; }
+      html[data-hatch-target="charm"] .stat {
+        background: #0d303e;
+        border-color: #1d4a5c;
+        border-radius: 18px;
+      }
+      html[data-hatch-target="charm"] .stat-label { font-size: 15px; color: #a8c8d2; }
+      html[data-hatch-target="charm"] .stat-value { font-size: 34px; color: #eaf6f8; }
+      html[data-hatch-target="charm"] .new-btn {
+        flex: 0 0 92px;
+        width: 92px;
+        height: 92px;
+        min-height: 92px;
+        border-radius: 18px;
+        flex-direction: column;
+        justify-content: center;
+        gap: 2px;
+        font-size: 17px;
+        padding: 6px;
+        background: #ff7a59;
+        color: #1c0f08;
+      }
+      html[data-hatch-target="charm"] .new-btn .spin { font-size: 30px; }
+      html[data-hatch-target="charm"] .board {
+        flex: 1 1 auto;
+        grid-template-columns: repeat(4, 1fr) !important;
+        grid-template-rows: repeat(3, 1fr);
+        gap: 8px;
+        min-height: 0;
+      }
+      html[data-hatch-target="charm"] .card { aspect-ratio: auto; min-height: 0; }
+      html[data-hatch-target="charm"] .face { border-radius: 16px; }
+      html[data-hatch-target="charm"] .face.front { background: #12404f; border-color: #256276; }
+      html[data-hatch-target="charm"] .win-overlay { padding: 48px; background: rgba(0, 0, 0, 0.72); }
+      html[data-hatch-target="charm"] .win-panel {
+        background: #0d303e;
+        border-color: #1d4a5c;
+        color: #eaf6f8;
+        padding: 24px 20px 22px;
+      }
+      html[data-hatch-target="charm"] .win-panel h2 { font-size: 34px; }
+      html[data-hatch-target="charm"] .win-stars svg { width: 44px; height: 44px; color: #1d4a5c; }
+      html[data-hatch-target="charm"] .win-stars svg.on { color: #ffc53d; }
+      html[data-hatch-target="charm"] .win-stats { color: #a8c8d2; font-size: 20px; }
+      html[data-hatch-target="charm"] .win-stats strong { color: #eaf6f8; }
+      html[data-hatch-target="charm"] .play-again {
+        width: 100%;
+        min-height: 96px;
+        font-size: 24px;
+        border-radius: 20px;
+        background: #ff7a59;
+        color: #1c0f08;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="frame" id="frame">
+      <div class="app-head app-only">
+        <h1>Memory Match</h1>
+        <p>Flip two cards at a time and find all the matching pairs.</p>
+      </div>
+
+      <div class="difficulty app-only" role="group" aria-label="Difficulty">
+        <div class="seg">
+          <button type="button" data-level="easy" aria-pressed="true">Easy<small>12 cards</small></button>
+          <button type="button" data-level="classic" aria-pressed="false">Classic<small>16 cards</small></button>
+          <button type="button" data-level="hard" aria-pressed="false">Hard<small>24 cards</small></button>
+        </div>
+      </div>
+
+      <div class="topbar">
+        <div class="stats">
+          <div class="stat">
+            <span class="stat-label">Pairs</span>
+            <span class="stat-value" id="pairsVal">0/6</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Moves</span>
+            <span class="stat-value" id="movesVal">0</span>
+          </div>
+          <div class="stat app-only">
+            <span class="stat-label">Time</span>
+            <span class="stat-value" id="timeVal">0:00</span>
+          </div>
+        </div>
+        <button type="button" class="new-btn" id="newBtn" aria-label="Start a new game">
+          <span class="spin" aria-hidden="true">↻</span><span>New game</span>
+        </button>
+      </div>
+
+      <div class="board" id="board" role="group" aria-label="Memory cards"></div>
+
+      <p class="best-line app-only" id="bestLine" aria-live="polite"></p>
+
+      <section class="keep-panel app-only" aria-label="Keep this game on your phone">
+        <h2>Keep this game on your phone</h2>
+        <p>
+          Want to play again later? Put Memory Match on your home screen and it's
+          one tap away, any time — no hunting for the link. And play as often as
+          you like: tap <strong>Play again</strong> when you finish a game, or
+          <strong>New game</strong> at the top for a fresh shuffle.
+        </p>
+        <h3>On an iPhone</h3>
+        <ol>
+          <li>Open this page in <strong>Safari</strong>. If you got here from a message, tap the menu in that app and choose <strong>Open in Safari</strong> first.</li>
+          <li>Tap the <strong>Share</strong> button — the square with an arrow pointing up — at the bottom of the screen.</li>
+          <li>Scroll down, tap <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.</li>
+        </ol>
+        <h3>On an Android phone</h3>
+        <ol>
+          <li>Open this page in <strong>Chrome</strong>.</li>
+          <li>Tap the <strong>⋮</strong> menu at the top right of the screen.</li>
+          <li>Tap <strong>Add to Home screen</strong> (or <strong>Install app</strong>), then tap <strong>Add</strong>.</li>
+        </ol>
+        <p>The Memory Match icon now sits on your home screen with your other apps — tap it whenever you want another game.</p>
+      </section>
+
+      <div class="win-overlay" id="winOverlay" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+        <div class="win-panel">
+          <h2 id="winTitle">You did it!</h2>
+          <div class="win-stars" id="winStars" aria-hidden="true"></div>
+          <p class="win-stats" id="winStats"></p>
+          <button type="button" class="play-again" id="playAgainBtn">Play again</button>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      (function () {
+        "use strict";
+
+        var IS_CHARM = document.documentElement.dataset.hatchTarget === "charm";
+
+        /* ---------- Icons: hand-drawn coastal line art (48×48) ---------- */
+        function svgWrap(inner) {
+          return '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + "</svg>";
+        }
+        var ICONS = [
+          { name: "anchor", color: "#ff7a59", body: '<circle cx="24" cy="9" r="4"/><path d="M24 13v27M14 20h20M6 28c2 8 9 13 18 13s16-5 18-13M6 28l-1-6M6 28l6 1M42 28l1-6M42 28l-6 1"/>' },
+          { name: "starfish", color: "#f5a800", body: '<path d="M24 5l5.5 12.5L43 19l-10 9 2.8 13.5L24 34.5 12.2 41.5 15 28 5 19l13.5-1.5z"/>' },
+          { name: "fish", color: "#38b6d9", body: '<path d="M13 24 4 15v18l9-9Z"/><path d="M12 24c4-6.5 10-10 17-10 6.5 0 12 3.5 16 10-4 6.5-9.5 10-16 10-7 0-13-3.5-17-10Z"/><circle cx="35" cy="21" r="1.7" fill="currentColor" stroke="none"/>' },
+          { name: "sun", color: "#ffb703", body: '<circle cx="24" cy="24" r="8"/><path d="M24 4v5M24 39v5M4 24h5M39 24h5M10 10l3.5 3.5M34.5 34.5 38 38M38 10l-3.5 3.5M13.5 34.5 10 38"/>' },
+          { name: "moon", color: "#7b7ff0", body: '<path d="M34 4a20 20 0 1 0 10 30A16 16 0 0 1 34 4Z"/>' },
+          { name: "shell", color: "#f28482", body: '<path d="M24 43 7 21a17 16 0 0 1 34 0L24 43Z"/><path d="M24 43V13M24 43 14 15.5M24 43l10-27.5"/>' },
+          { name: "sailboat", color: "#2a9d8f", body: '<path d="M24 5v24M24 9l13 20H24M24 15l-9 14h9"/><path d="M6 36h36l-4.5 8h-27z"/>' },
+          { name: "heart", color: "#ef476f", body: '<path d="M24 42S5 31 5 17.5A10.5 10.5 0 0 1 24 12a10.5 10.5 0 0 1 19 5.5C43 31 24 42 24 42Z"/>' },
+          { name: "leaf", color: "#3fa34d", body: '<path d="M39 9C21 9 10 20 10 38c18 0 29-11 29-29Z"/><path d="M10 38C15 28 25 17 37 11"/>' },
+          { name: "key", color: "#d9930d", body: '<circle cx="16" cy="32" r="8"/><path d="M22.5 25.5 41 7M34 14l6 1.5M37.5 10.5 39 17"/>' },
+          { name: "wave", color: "#118ab2", body: '<path d="M2 17q5.5-8 11 0t11 0 11 0 11 0"/><path d="M2 31q5.5-8 11 0t11 0 11 0 11 0"/>' },
+          { name: "lighthouse", color: "#e4572e", body: '<path d="M19.5 44 21.5 20h5L28.5 44M17.5 44h13"/><path d="M18 20v-9h12v9M15 11l9-7 9 7"/><path d="M20.7 30h6.6M20.2 37h7.6"/><path d="M12 15.5H6M36 15.5h6"/>' },
+          { name: "octopus", color: "#9b5de5", body: '<path d="M11 25a13 13 0 0 1 26 0"/><path d="M11 25c0 5-2.5 5-2.5 9M18.5 27.5c0 5-2 5.5-2 10M29.5 27.5c0 5 2 5.5 2 10M37 25c0 5 2.5 5 2.5 9"/><circle cx="19" cy="19" r="1.7" fill="currentColor" stroke="none"/><circle cx="29" cy="19" r="1.7" fill="currentColor" stroke="none"/>' },
+          { name: "gem", color: "#12b886", body: '<path d="M15 8h18l9 11-18 22L6 19z"/><path d="M6 19h36M15 8l5 11M33 8l-5 11M20 19l4 22 4-22"/>' },
+          { name: "compass", color: "#d6336c", body: '<circle cx="24" cy="24" r="19"/><path d="M31 17l-4.5 9.5L17 31l4.5-9.5z"/><circle cx="24" cy="24" r="1.8" fill="currentColor" stroke="none"/>' }
+        ];
+        var BACK_MARK = svgWrap('<path d="M6 19q6-9 12 0t12 0 12 0"/><path d="M6 30q6-9 12 0t12 0 12 0"/>');
+        var STAR = '<svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><path d="M24 4l6 13.5L44 19l-10.5 9.5L36.5 43 24 35.5 11.5 43 14.5 28.5 4 19l14-1.5z"/></svg>';
+
+        var LEVELS = {
+          easy: { pairs: 6, cols: 4, colsSm: 3 },
+          classic: { pairs: 8, cols: 4, colsSm: 4 },
+          hard: { pairs: 12, cols: 6, colsSm: 4 }
+        };
+
+        var board = document.getElementById("board");
+        var pairsVal = document.getElementById("pairsVal");
+        var movesVal = document.getElementById("movesVal");
+        var timeVal = document.getElementById("timeVal");
+        var bestLine = document.getElementById("bestLine");
+        var winOverlay = document.getElementById("winOverlay");
+        var winStars = document.getElementById("winStars");
+        var winStats = document.getElementById("winStats");
+
+        var level = "easy";
+        var firstCard = null;
+        var lock = false;
+        var moves = 0;
+        var pairsFound = 0;
+        var totalPairs = 0;
+        var timerId = null;
+        var seconds = 0;
+        var started = false;
+        var best = {}; /* best moves per level, this session only */
+
+        /* ---------- Sound (Web Audio, created on first tap) ---------- */
+        var actx = null, master = null;
+        function ensureAudio() {
+          if (actx) {
+            if (actx.state === "suspended") { actx.resume(); }
+            return;
+          }
+          try {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            actx = new AC();
+            master = actx.createGain();
+            master.gain.value = 0.45;
+            master.connect(actx.destination);
+          } catch (e) { actx = null; }
+        }
+        function tone(freq, delay, dur, type, vol) {
+          if (!actx || !master) return;
+          try {
+            var t0 = actx.currentTime + delay;
+            var o = actx.createOscillator();
+            var g = actx.createGain();
+            o.type = type || "sine";
+            o.frequency.value = freq;
+            g.gain.setValueAtTime(0.0001, t0);
+            g.gain.exponentialRampToValueAtTime(0.5 * (vol || 1), t0 + 0.012);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+            o.connect(g); g.connect(master);
+            o.start(t0); o.stop(t0 + dur + 0.05);
+          } catch (e) { /* sound is a bonus, never a blocker */ }
+        }
+        function sndFlip() { tone(540, 0, 0.07, "triangle", 0.5); }
+        function sndMatch() { tone(660, 0, 0.12, "sine", 0.8); tone(880, 0.09, 0.2, "sine", 0.8); }
+        function sndMiss() { tone(280, 0, 0.1, "sine", 0.3); }
+        function sndWin() {
+          tone(523, 0, 0.16, "triangle", 0.8);
+          tone(659, 0.13, 0.16, "triangle", 0.8);
+          tone(784, 0.26, 0.16, "triangle", 0.8);
+          tone(1046, 0.39, 0.34, "triangle", 0.9);
+        }
+        function buzz(ms) {
+          try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
+        }
+
+        /* ---------- Timer ---------- */
+        function fmt(s) {
+          return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2);
+        }
+        function startTimer() {
+          if (timerId) return;
+          timerId = setInterval(function () {
+            seconds++;
+            timeVal.textContent = fmt(seconds);
+          }, 1000);
+        }
+        function stopTimer() {
+          if (timerId) { clearInterval(timerId); timerId = null; }
+        }
+
+        /* ---------- Game setup ---------- */
+        function shuffle(arr) {
+          for (var i = arr.length - 1; i > 0; i--) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+          }
+          return arr;
+        }
+
+        function newGame() {
+          stopTimer();
+          seconds = 0;
+          moves = 0;
+          pairsFound = 0;
+          firstCard = null;
+          lock = false;
+          started = false;
+          timeVal.textContent = "0:00";
+          winOverlay.classList.remove("show");
+
+          var cfg = LEVELS[level];
+          totalPairs = cfg.pairs;
+          board.style.setProperty("--cols", cfg.cols);
+          board.style.setProperty("--cols-sm", cfg.colsSm);
+          pairsVal.textContent = "0/" + totalPairs;
+          movesVal.textContent = "0";
+
+          var picks = shuffle(ICONS.slice()).slice(0, totalPairs);
+          var deck = shuffle(picks.concat(picks));
+
+          board.innerHTML = "";
+          deck.forEach(function (icon, idx) {
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "card";
+            btn.dataset.icon = icon.name;
+            btn.setAttribute("aria-label", "Face-down card " + (idx + 1));
+            btn.innerHTML =
+              '<span class="card-inner">' +
+                '<span class="face back">' + BACK_MARK + "</span>" +
+                '<span class="face front" style="color:' + icon.color + '">' + svgWrap(icon.body) + "</span>" +
+              "</span>";
+            btn.addEventListener("click", function () { onCard(btn, icon); });
+            board.appendChild(btn);
+          });
+          updateBestLine();
+        }
+
+        function updateBestLine() {
+          if (IS_CHARM) return;
+          if (best[level]) {
+            bestLine.textContent = "Your best on this size: " + best[level] + " moves.";
+          } else {
+            bestLine.textContent = "";
+          }
+        }
+
+        function onCard(btn, icon) {
+          ensureAudio();
+          if (lock) return;
+          if (btn.classList.contains("flipped") || btn.classList.contains("matched")) return;
+          if (!started) { started = true; startTimer(); }
+
+          btn.classList.add("flipped");
+          btn.setAttribute("aria-label", icon.name);
+          sndFlip();
+
+          if (!firstCard) {
+            firstCard = { btn: btn, icon: icon };
+            return;
+          }
+
+          moves++;
+          movesVal.textContent = String(moves);
+          var first = firstCard;
+          firstCard = null;
+
+          if (first.icon.name === icon.name) {
+            first.btn.classList.add("matched", "just-matched");
+            btn.classList.add("matched", "just-matched");
+            pairsFound++;
+            pairsVal.textContent = pairsFound + "/" + totalPairs;
+            sndMatch();
+            buzz(18);
+            setTimeout(function () {
+              first.btn.classList.remove("just-matched");
+              btn.classList.remove("just-matched");
+            }, 380);
+            if (pairsFound === totalPairs) {
+              stopTimer();
+              setTimeout(showWin, 450);
+            }
+          } else {
+            lock = true;
+            sndMiss();
+            setTimeout(function () {
+              first.btn.classList.remove("flipped");
+              btn.classList.remove("flipped");
+              first.btn.setAttribute("aria-label", "Face-down card");
+              btn.setAttribute("aria-label", "Face-down card");
+              lock = false;
+            }, 780);
+          }
+        }
+
+        function showWin() {
+          var ratio = moves / totalPairs;
+          var stars = ratio <= 1.6 ? 3 : ratio <= 2.3 ? 2 : 1;
+          var html = "";
+          for (var i = 0; i < 3; i++) {
+            html += '<span class="' + (i < stars ? "" : "") + '">' + STAR.replace("<svg", '<svg class="' + (i < stars ? "on" : "off") + '"') + "</span>";
+          }
+          winStars.innerHTML = html;
+          winStats.innerHTML =
+            "All <strong>" + totalPairs + " pairs</strong> found in <strong>" +
+            moves + " moves</strong>" + (IS_CHARM ? "" : " and <strong>" + fmt(seconds) + "</strong>") + ".";
+          if (!best[level] || moves < best[level]) best[level] = moves;
+          updateBestLine();
+          winOverlay.classList.add("show");
+          sndWin();
+          buzz(25);
+          document.getElementById("playAgainBtn").focus();
+        }
+
+        /* ---------- Controls ---------- */
+        document.getElementById("newBtn").addEventListener("click", function () {
+          ensureAudio();
+          newGame();
+        });
+        document.getElementById("playAgainBtn").addEventListener("click", function () {
+          ensureAudio();
+          newGame();
+        });
+        var levelBtns = document.querySelectorAll(".difficulty button");
+        levelBtns.forEach(function (b) {
+          b.addEventListener("click", function () {
+            level = b.dataset.level;
+            levelBtns.forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+            ensureAudio();
+            newGame();
+          });
+        });
+
+        /* ---------- Charm frame scaling ---------- */
+        if (IS_CHARM) {
+          level = "easy";
+          var frame = document.getElementById("frame");
+          var fit = function () {
+            var s = Math.min(window.innerWidth, window.innerHeight) / 480;
+            frame.style.transform = "translate(-50%, -50%) scale(" + s + ")";
+          };
+          window.addEventListener("resize", fit);
+          fit();
+          document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+        }
+
+        newGame();
+      })();
+    </script>
+  </body>
+</html>

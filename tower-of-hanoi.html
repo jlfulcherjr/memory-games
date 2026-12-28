@@ -1,0 +1,771 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <script id="hatch-space-target">
+      (() => {
+        const params = new URLSearchParams(location.hash.slice(1));
+        const root = document.documentElement;
+        const target = params.get("hatch_target");
+        if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+        const widget = params.get("hatch_view") === "widget";
+        root.dataset.hatchView = widget ? "widget" : "app";
+        if (widget) {
+          root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+          root.dataset.hatchInstance = params.get("hatch_instance") || "";
+          const sizes = ["small", "medium", "large", "watch", "watch_round"];
+          root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+          const style = document.createElement("style");
+          style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+          document.head.prepend(style);
+        }
+      })();
+    </script>
+    <link rel="icon" href="data:," />
+    <title>Tower of Hanoi</title>
+    <style>
+      :root {
+        --bg: #e9ede6;
+        --panel: #fbfcf9;
+        --ink: #22301f;
+        --muted: #5c6a58;
+        --line: #c9d2c2;
+        --accent: #a34d1d;
+        --accent-dark: #7e3a13;
+        --accent-ink: #ffffff;
+        --btn-bg: #ffffff;
+        --btn-line: #b9c4b1;
+        --board-hi: #9c6a38;
+        --board-lo: #6f4525;
+        --base-hi: #7c5228;
+        --base-lo: #54341a;
+        --rod-hi: #e8c96a;
+        --rod-lo: #a37f22;
+        --peg-hover: rgba(34, 48, 31, 0.06);
+        --peg-sel: rgba(163, 77, 29, 0.14);
+        --shadow: 0 10px 28px rgba(34, 48, 31, 0.16);
+        --dh: 30px;
+        --stackh: 232px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #10140f;
+          --panel: #1b211a;
+          --ink: #eef2ea;
+          --muted: #a7b39f;
+          --line: #333d31;
+          --accent: #d97e36;
+          --accent-dark: #b35f1e;
+          --btn-bg: #242b22;
+          --btn-line: #46523f;
+          --peg-hover: rgba(255, 255, 255, 0.06);
+          --peg-sel: rgba(217, 126, 54, 0.2);
+          --shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button { font: inherit; cursor: pointer; min-height: 2.25rem; }
+
+      .stage {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 20px 18px 28px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      /* ---------- Header ---------- */
+      .topbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 16px;
+      }
+      h1 {
+        font-family: Georgia, "Iowan Old Style", "Times New Roman", serif;
+        font-size: 2rem;
+        line-height: 1.1;
+        margin: 0;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+      }
+      .tagline { margin: 6px 0 0; color: var(--muted); font-size: 1rem; line-height: 1.45; max-width: 42ch; }
+      .stats { display: flex; gap: 20px; flex-shrink: 0; }
+      .stat { text-align: right; }
+      .stat-label { display: block; font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+      .stat-value { display: block; font-size: 1.7rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
+      .stat-sub { display: block; font-size: 0.82rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+      /* ---------- Message ---------- */
+      .message {
+        margin: 0;
+        min-height: 1.5em;
+        font-size: 1.02rem;
+        color: var(--ink);
+      }
+      .message strong { color: var(--accent-dark); }
+      @media (prefers-color-scheme: dark) { .message strong { color: var(--accent); } }
+
+      /* ---------- Board ---------- */
+      .board-wrap { position: relative; }
+      .board {
+        position: relative;
+        display: flex;
+        height: calc(var(--stackh) + 46px);
+        background: linear-gradient(180deg, var(--panel), var(--panel));
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+      .peg {
+        flex: 1 1 0;
+        position: relative;
+        background: transparent;
+        border: 0;
+        padding: 0;
+        margin: 0;
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+      }
+      .peg:hover { background: var(--peg-hover); }
+      .peg:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+      .peg.selected { background: var(--peg-sel); }
+      .rod {
+        position: absolute;
+        left: 50%;
+        bottom: 24px;
+        transform: translateX(-50%);
+        width: 12px;
+        height: var(--stackh);
+        border-radius: 6px 6px 0 0;
+        background: linear-gradient(90deg, var(--rod-lo), var(--rod-hi) 45%, var(--rod-lo));
+        box-shadow: inset 0 0 2px rgba(0,0,0,0.35);
+      }
+      .peg.selected .rod { box-shadow: 0 0 0 3px rgba(217, 160, 60, 0.55), inset 0 0 2px rgba(0,0,0,0.35); }
+      .stack {
+        position: absolute;
+        left: 4px; right: 4px;
+        bottom: 24px;
+        height: var(--stackh);
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 2px;
+        pointer-events: none;
+      }
+      .disk {
+        height: var(--dh);
+        border-radius: calc(var(--dh) / 2);
+        background:
+          linear-gradient(180deg, rgba(255,255,255,0.38), rgba(255,255,255,0.05) 45%, rgba(0,0,0,0.22)),
+          var(--disk-color, #999);
+        box-shadow: inset 0 -3px 5px rgba(0,0,0,0.25), inset 0 2px 3px rgba(255,255,255,0.35), 0 2px 4px rgba(0,0,0,0.25);
+        transition: transform 160ms ease, filter 160ms ease, box-shadow 160ms ease;
+        flex-shrink: 0;
+      }
+      .disk.lifted {
+        transform: translateY(-18px);
+        filter: brightness(1.1);
+        box-shadow: inset 0 -3px 5px rgba(0,0,0,0.25), inset 0 2px 3px rgba(255,255,255,0.35), 0 14px 18px rgba(0,0,0,0.35);
+      }
+      .base {
+        position: absolute;
+        left: 0; right: 0; bottom: 0;
+        height: 24px;
+        background: linear-gradient(180deg, var(--board-hi), var(--board-lo));
+        border-top: 2px solid rgba(0,0,0,0.25);
+        pointer-events: none;
+      }
+      .peg-num {
+        position: absolute;
+        bottom: 3px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 0.8rem;
+        font-weight: 700;
+        color: #f3e2c2;
+        text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+        pointer-events: none;
+        z-index: 2;
+      }
+      .peg.shake { animation: shake 300ms ease; }
+      @keyframes shake {
+        0%, 100% { transform: translateX(0); }
+        25% { transform: translateX(-6px); }
+        50% { transform: translateX(6px); }
+        75% { transform: translateX(-4px); }
+      }
+
+      /* ---------- Win overlay ---------- */
+      .win-overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        text-align: center;
+        padding: 20px;
+        background: rgba(20, 28, 18, 0.82);
+        color: #f4f1e6;
+        z-index: 5;
+      }
+      .win-overlay[hidden] { display: none; }
+      .win-title { font-family: Georgia, "Iowan Old Style", serif; font-size: 2.4rem; font-weight: 700; margin: 0; }
+      .win-text { margin: 0; font-size: 1.05rem; line-height: 1.5; max-width: 40ch; }
+      .win-overlay button {
+        margin-top: 8px;
+        background: var(--accent);
+        color: var(--accent-ink);
+        border: 0;
+        border-radius: 10px;
+        padding: 12px 26px;
+        font-size: 1.05rem;
+        font-weight: 700;
+        min-height: 3rem;
+      }
+
+      /* ---------- Controls ---------- */
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+      }
+      .controls .spacer { flex: 1; }
+      .ctl-btn {
+        background: var(--btn-bg);
+        color: var(--ink);
+        border: 1.5px solid var(--btn-line);
+        border-radius: 10px;
+        padding: 10px 18px;
+        font-size: 1rem;
+        font-weight: 600;
+        min-height: 2.9rem;
+      }
+      .ctl-btn:disabled { opacity: 0.45; cursor: default; }
+      .ctl-btn.primary {
+        background: var(--accent);
+        border-color: var(--accent-dark);
+        color: var(--accent-ink);
+      }
+      .seg {
+        display: inline-flex;
+        border: 1.5px solid var(--btn-line);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      .seg-wrap { display: inline-flex; align-items: center; gap: 10px; }
+      .seg-label { font-size: 0.95rem; color: var(--muted); font-weight: 600; }
+      .seg button {
+        background: var(--btn-bg);
+        color: var(--ink);
+        border: 0;
+        border-right: 1.5px solid var(--btn-line);
+        padding: 10px 16px;
+        font-size: 1rem;
+        font-weight: 600;
+        min-height: 2.9rem;
+        min-width: 3rem;
+      }
+      .seg button:last-child { border-right: 0; }
+      .seg button.active { background: var(--accent); color: var(--accent-ink); }
+
+      .rules { color: var(--muted); font-size: 0.95rem; line-height: 1.55; margin: 2px 0 0; max-width: 62ch; }
+
+      /* ---------- Keep this game ---------- */
+      .keep {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        box-shadow: var(--shadow);
+        padding: 16px 18px 18px;
+      }
+      .keep h2 {
+        font-family: Georgia, "Iowan Old Style", "Times New Roman", serif;
+        font-size: 1.3rem;
+        margin: 0 0 6px;
+      }
+      .keep p { font-size: 1rem; line-height: 1.55; margin: 0 0 10px; }
+      .keep .keep-note { color: var(--muted); margin-bottom: 0; }
+      .keep-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 28px; }
+      .keep h3 { font-size: 1.02rem; margin: 8px 0 4px; }
+      .keep ol { margin: 0; padding-left: 1.35rem; }
+      .keep li { font-size: 1rem; line-height: 1.55; margin: 4px 0; }
+      @media (max-width: 560px) { .keep-cols { grid-template-columns: 1fr; } }
+
+      .charm-only { display: none !important; }
+
+      @media (max-width: 560px) {
+        :root { --dh: 26px; --stackh: 200px; }
+        h1 { font-size: 1.6rem; }
+        .tagline { display: none; }
+        .stats { gap: 14px; }
+        .stat-value { font-size: 1.4rem; }
+        .stage { padding: 14px 12px 22px; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .disk { transition: none; }
+        .peg.shake { animation: none; }
+      }
+
+      /* ================= CHARM ================= */
+      html[data-hatch-target="charm"] { color-scheme: dark only; }
+      html[data-hatch-target="charm"], html[data-hatch-target="charm"] body {
+        background: #000;
+        height: 100%;
+        overflow: hidden;
+      }
+      html[data-hatch-target="charm"] body { padding-bottom: 0; }
+      html[data-hatch-target="charm"] .stage {
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        width: 480px;
+        height: 480px;
+        max-width: none;
+        margin: 0;
+        padding: 60px 48px 48px;
+        gap: 6px;
+        background: #131a12;
+        color: #eef2ea;
+        --bg: #131a12; --panel: #1d261c; --ink: #eef2ea; --muted: #a7b39f;
+        --line: #39442f; --btn-bg: #27331f; --btn-line: #4c5c3e;
+        --accent: #d97e36; --accent-dark: #b35f1e; --peg-hover: rgba(255,255,255,0.05);
+        --peg-sel: rgba(217, 126, 54, 0.22);
+        --dh: 22px; --stackh: 148px;
+        touch-action: manipulation;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      html[data-hatch-target="charm"] .app-only { display: none !important; }
+      html[data-hatch-target="charm"] .charm-only { display: inline-flex !important; }
+      html[data-hatch-target="charm"] h1 { font-size: 1.25rem; }
+      html[data-hatch-target="charm"] .topbar { align-items: center; min-height: 52px; }
+      html[data-hatch-target="charm"] .stats { gap: 0; }
+      html[data-hatch-target="charm"] .stat-label { font-size: 0.8rem; }
+      html[data-hatch-target="charm"] .stat-value { font-size: 2rem; }
+      html[data-hatch-target="charm"] .stat-sub { font-size: 0.85rem; }
+      html[data-hatch-target="charm"] .message { font-size: 1.05rem; min-height: 1.4em; text-align: center; }
+      html[data-hatch-target="charm"] .board-wrap { flex: 1; display: flex; min-height: 0; }
+      html[data-hatch-target="charm"] .board { border-radius: 14px; flex: 1; height: auto; }
+      html[data-hatch-target="charm"] .controls { flex-wrap: nowrap; gap: 12px; }
+      html[data-hatch-target="charm"] .controls .ctl-btn {
+        flex: 1;
+        height: 96px;
+        min-height: 96px;
+        font-size: 1.3rem;
+        border-radius: 14px;
+        align-items: center;
+        justify-content: center;
+      }
+      html[data-hatch-target="charm"] .win-title { font-size: 2.2rem; }
+      html[data-hatch-target="charm"] .win-text { font-size: 1.1rem; }
+      html[data-hatch-target="charm"] .win-overlay button { min-height: 72px; font-size: 1.2rem; padding: 14px 30px; }
+    </style>
+  </head>
+  <body>
+    <div class="stage" id="stage">
+      <header class="topbar">
+        <div>
+          <h1>Tower of Hanoi</h1>
+          <p class="tagline app-only">Restack all the rings on another peg — one ring at a time, and never a big ring on top of a smaller one.</p>
+        </div>
+        <div class="stats">
+          <div class="stat">
+            <span class="stat-label">Moves</span>
+            <span class="stat-value" id="movesVal">0</span>
+            <span class="stat-sub" id="minVal">best possible 15</span>
+          </div>
+          <div class="stat app-only">
+            <span class="stat-label">Time</span>
+            <span class="stat-value" id="timeVal">0:00</span>
+            <span class="stat-sub" id="bestVal">&nbsp;</span>
+          </div>
+        </div>
+      </header>
+
+      <p class="message" id="message" role="status" aria-live="polite">Tap a peg to lift its top ring.</p>
+
+      <div class="board-wrap">
+        <div class="board" id="board">
+          <button type="button" class="peg" data-peg="0" aria-label="Peg 1">
+            <span class="rod"></span><span class="stack"></span><span class="peg-num">1</span>
+          </button>
+          <button type="button" class="peg" data-peg="1" aria-label="Peg 2">
+            <span class="rod"></span><span class="stack"></span><span class="peg-num">2</span>
+          </button>
+          <button type="button" class="peg" data-peg="2" aria-label="Peg 3">
+            <span class="rod"></span><span class="stack"></span><span class="peg-num">3</span>
+          </button>
+          <div class="base"></div>
+          <div class="win-overlay" id="winOverlay" hidden>
+            <p class="win-title">Solved!</p>
+            <p class="win-text" id="winText"></p>
+            <button type="button" id="playAgainBtn">Play again — new game</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <span class="seg-wrap app-only">
+          <span class="seg-label" id="ringsLabel">Rings</span>
+          <span class="seg" role="group" aria-labelledby="ringsLabel">
+            <button type="button" data-n="3">3</button>
+            <button type="button" data-n="4" class="active">4</button>
+            <button type="button" data-n="5">5</button>
+            <button type="button" data-n="6">6</button>
+          </span>
+        </span>
+        <button type="button" class="ctl-btn charm-only" id="ringsBtn">Rings: 4</button>
+        <span class="spacer app-only"></span>
+        <button type="button" class="ctl-btn app-only" id="undoBtn">Undo</button>
+        <button type="button" class="ctl-btn app-only" id="solveBtn">Watch solution</button>
+        <button type="button" class="ctl-btn primary" id="restartBtn">New game</button>
+      </div>
+
+      <p class="rules app-only"><strong>How to play:</strong> tap a peg to lift its top ring, then tap the peg where it should go. A ring can land only on an empty peg or on a bigger ring. Move the whole stack to peg 2 or peg 3 to win. Fewer rings is a quicker game; six rings takes at least 63 moves done perfectly. Keys 1, 2, 3 work too.</p>
+
+      <section class="keep app-only" aria-labelledby="keepTitle">
+        <h2 id="keepTitle">Keep this game — play again anytime</h2>
+        <p>Playing again is easy: tap <strong>New game</strong> above any time you want a fresh start, or <strong>Play again</strong> when you solve it. You can play as many times as you like.</p>
+        <p>If somebody sent you this game as a link, the link alone won't keep it on your phone — once the tab closes, it's gone. Save it to your home screen and it stays there like an app:</p>
+        <div class="keep-cols">
+          <div>
+            <h3>On an iPhone</h3>
+            <ol>
+              <li>If you opened the link inside Messenger, tap the <strong>⋯</strong> menu and choose <strong>Open in Safari</strong> first.</li>
+              <li>In Safari, tap the <strong>Share</strong> button — the square with an arrow pointing up, at the bottom of the screen.</li>
+              <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+              <li>Tap <strong>Add</strong> in the top corner.</li>
+            </ol>
+          </div>
+          <div>
+            <h3>On an Android phone</h3>
+            <ol>
+              <li>If you opened the link inside Messenger, tap the <strong>⋯</strong> menu and choose <strong>Open in Chrome</strong> first.</li>
+              <li>In Chrome, tap the <strong>⋮</strong> menu in the top corner.</li>
+              <li>Tap <strong>Add to Home screen</strong> (it may say <strong>Install app</strong>).</li>
+              <li>Tap <strong>Add</strong> to confirm.</li>
+            </ol>
+          </div>
+        </div>
+        <p class="keep-note">After that, just tap the <strong>Tower of Hanoi</strong> icon on your home screen to play again — no link needed.</p>
+      </section>
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        var COLORS = ["#c0452f", "#dd7f2d", "#e2b83e", "#6f9e4f", "#3f7f8c", "#6a5a9e"];
+        var DEFAULT_MSG = "Tap a peg to lift its top ring.";
+
+        var N = 4;
+        var towers = [[], [], []];
+        var moves = 0;
+        var selected = -1;
+        var history = [];
+        var won = false;
+        var startedAt = null;
+        var timerInt = null;
+        var solving = false;
+        var solveTimer = null;
+        var bestByN = {};
+
+        var pegEls = Array.prototype.slice.call(document.querySelectorAll(".peg"));
+        var stackEls = pegEls.map(function (p) { return p.querySelector(".stack"); });
+        var movesVal = document.getElementById("movesVal");
+        var minVal = document.getElementById("minVal");
+        var timeVal = document.getElementById("timeVal");
+        var bestVal = document.getElementById("bestVal");
+        var messageEl = document.getElementById("message");
+        var winOverlay = document.getElementById("winOverlay");
+        var winText = document.getElementById("winText");
+        var undoBtn = document.getElementById("undoBtn");
+        var solveBtn = document.getElementById("solveBtn");
+        var restartBtn = document.getElementById("restartBtn");
+        var ringsBtn = document.getElementById("ringsBtn");
+        var segBtns = Array.prototype.slice.call(document.querySelectorAll(".seg button"));
+
+        /* ---------- Sound (Web Audio, created on first tap) ---------- */
+        var actx = null, master = null;
+        function ac() {
+          if (!actx) {
+            try {
+              var AC = window.AudioContext || window.webkitAudioContext;
+              if (!AC) return null;
+              actx = new AC();
+              master = actx.createGain();
+              master.gain.value = 0.42;
+              master.connect(actx.destination);
+            } catch (e) { return null; }
+          }
+          if (actx.state === "suspended") { actx.resume(); }
+          return actx;
+        }
+        function tone(freq, delay, dur) {
+          var ctx = ac();
+          if (!ctx) return;
+          var t = ctx.currentTime + (delay || 0);
+          var osc = ctx.createOscillator();
+          var g = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = freq;
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(0.9, t + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+          osc.connect(g); g.connect(master);
+          osc.start(t); osc.stop(t + dur + 0.05);
+        }
+        function sndPickup() { tone(540, 0, 0.08); }
+        function sndPlace() { tone(300, 0, 0.09); tone(190, 0, 0.1); }
+        function sndBad() { tone(150, 0, 0.12); }
+        function sndWin() { tone(523, 0, 0.16); tone(659, 0.13, 0.16); tone(784, 0.26, 0.16); tone(1047, 0.39, 0.3); }
+
+        function buzz(ms) {
+          try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
+        }
+
+        /* ---------- Game ---------- */
+        function minMoves() { return Math.pow(2, N) - 1; }
+
+        function reset(n) {
+          stopSolve();
+          N = n;
+          towers = [[], [], []];
+          for (var s = N; s >= 1; s--) towers[0].push(s);
+          moves = 0;
+          selected = -1;
+          history = [];
+          won = false;
+          startedAt = null;
+          stopTimer();
+          timeVal.textContent = "0:00";
+          winOverlay.hidden = true;
+          setMessage(DEFAULT_MSG);
+          segBtns.forEach(function (b) { b.classList.toggle("active", parseInt(b.getAttribute("data-n"), 10) === N); });
+          ringsBtn.textContent = "Rings: " + N;
+          render();
+        }
+
+        function setMessage(html) { messageEl.innerHTML = html; }
+
+        function render() {
+          for (var p = 0; p < 3; p++) {
+            var tower = towers[p];
+            var html = "";
+            for (var i = tower.length - 1; i >= 0; i--) {
+              var size = tower[i];
+              var widthPct = 34 + (size - 1) * (62 / Math.max(N - 1, 1));
+              var color = COLORS[(N - size) % COLORS.length];
+              var lifted = (selected === p && i === tower.length - 1) ? " lifted" : "";
+              html += '<span class="disk' + lifted + '" style="width:' + widthPct.toFixed(1) + '%;--disk-color:' + color + '"></span>';
+            }
+            stackEls[p].innerHTML = html;
+            pegEls[p].classList.toggle("selected", selected === p);
+            var label = "Peg " + (p + 1);
+            if (tower.length === 0) label += ", empty";
+            else label += ", " + tower.length + (tower.length === 1 ? " ring" : " rings") + ", top ring size " + tower[tower.length - 1];
+            if (selected === p) label += ", ring lifted";
+            pegEls[p].setAttribute("aria-label", label);
+          }
+          movesVal.textContent = moves;
+          minVal.textContent = "best possible " + minMoves();
+          var b = bestByN[N];
+          bestVal.innerHTML = b ? ("your best " + b) : "&nbsp;";
+          undoBtn.disabled = history.length === 0 || solving;
+        }
+
+        function shake(pegIdx) {
+          var el = pegEls[pegIdx];
+          el.classList.remove("shake");
+          void el.offsetWidth;
+          el.classList.add("shake");
+        }
+
+        function startTimerIfNeeded() {
+          if (startedAt !== null) return;
+          startedAt = Date.now();
+          timerInt = setInterval(updateTime, 250);
+          updateTime();
+        }
+        function stopTimer() {
+          if (timerInt) { clearInterval(timerInt); timerInt = null; }
+        }
+        function updateTime() {
+          if (startedAt === null) return;
+          var sec = Math.floor((Date.now() - startedAt) / 1000);
+          timeVal.textContent = Math.floor(sec / 60) + ":" + ("0" + (sec % 60)).slice(-2);
+        }
+        function elapsedText() {
+          if (startedAt === null) return "0:00";
+          var sec = Math.floor((Date.now() - startedAt) / 1000);
+          return Math.floor(sec / 60) + ":" + ("0" + (sec % 60)).slice(-2);
+        }
+
+        function checkWin() {
+          if (towers[1].length === N || towers[2].length === N) {
+            won = true;
+            stopTimer();
+            var perfect = moves === minMoves();
+            if (!bestByN[N] || moves < bestByN[N]) bestByN[N] = moves;
+            var t = elapsedText();
+            winText.textContent = perfect
+              ? "You moved the whole stack in " + moves + " moves — that's the best possible score. Time: " + t + "."
+              : "You moved the whole stack in " + moves + " moves. The best possible is " + minMoves() + ". Time: " + t + ".";
+            winOverlay.hidden = false;
+            setMessage("<strong>Solved!</strong> Nice work.");
+            sndWin();
+            buzz(25);
+            render();
+            return true;
+          }
+          return false;
+        }
+
+        function onPeg(i) {
+          if (solving || won) return;
+          ac();
+          if (selected === -1) {
+            if (towers[i].length === 0) {
+              setMessage("That peg is empty. Pick a peg with rings on it.");
+              shake(i); sndBad();
+              return;
+            }
+            selected = i;
+            sndPickup();
+            setMessage("Ring lifted from peg " + (i + 1) + ". Tap the peg where it should go.");
+            render();
+            return;
+          }
+          if (selected === i) {
+            selected = -1;
+            sndPlace();
+            setMessage(DEFAULT_MSG);
+            render();
+            return;
+          }
+          var from = selected;
+          var disk = towers[from][towers[from].length - 1];
+          var target = towers[i].length ? towers[i][towers[i].length - 1] : Infinity;
+          if (disk < target) {
+            towers[i].push(towers[from].pop());
+            history.push([from, i]);
+            moves++;
+            selected = -1;
+            startTimerIfNeeded();
+            sndPlace();
+            if (!checkWin()) {
+              setMessage(DEFAULT_MSG);
+              render();
+            }
+          } else {
+            setMessage("<strong>Too big.</strong> A ring can't sit on top of a smaller ring. Pick another peg.");
+            shake(i);
+            sndBad();
+            buzz(20);
+          }
+        }
+
+        pegEls.forEach(function (el, idx) {
+          el.addEventListener("click", function () { onPeg(idx); });
+        });
+
+        document.addEventListener("keydown", function (e) {
+          if (e.key === "1" || e.key === "2" || e.key === "3") onPeg(parseInt(e.key, 10) - 1);
+        });
+
+        undoBtn.addEventListener("click", function () {
+          if (solving || history.length === 0) return;
+          var last = history.pop();
+          towers[last[0]].push(towers[last[1]].pop());
+          moves--;
+          selected = -1;
+          if (won) { won = false; winOverlay.hidden = true; }
+          setMessage("Undid the last move.");
+          render();
+        });
+
+        restartBtn.addEventListener("click", function () { reset(N); });
+        document.getElementById("playAgainBtn").addEventListener("click", function () { reset(N); });
+
+        segBtns.forEach(function (b) {
+          b.addEventListener("click", function () { reset(parseInt(b.getAttribute("data-n"), 10)); });
+        });
+        ringsBtn.addEventListener("click", function () {
+          var next = N >= 6 ? 3 : N + 1;
+          reset(next);
+        });
+
+        /* ---------- Auto-solve ---------- */
+        function genMoves(n, from, to, aux, out) {
+          if (n === 0) return;
+          genMoves(n - 1, from, aux, to, out);
+          out.push([from, to]);
+          genMoves(n - 1, aux, to, from, out);
+        }
+        function stopSolve() {
+          if (solveTimer) { clearTimeout(solveTimer); solveTimer = null; }
+          if (solving) { solving = false; solveBtn.textContent = "Watch solution"; }
+        }
+        solveBtn.addEventListener("click", function () {
+          if (solving) { stopSolve(); render(); return; }
+          var n = N;
+          reset(n);
+          var list = [];
+          genMoves(n, 0, 2, 1, list);
+          solving = true;
+          solveBtn.textContent = "Stop";
+          setMessage("Watching the perfect solution — " + list.length + " moves.");
+          render();
+          var idx = 0;
+          var delay = n >= 6 ? 210 : (n === 5 ? 300 : 430);
+          function step() {
+            if (!solving) return;
+            if (idx >= list.length) { stopSolve(); checkWin(); return; }
+            var mv = list[idx++];
+            towers[mv[1]].push(towers[mv[0]].pop());
+            history.push(mv);
+            moves++;
+            startTimerIfNeeded();
+            sndPlace();
+            render();
+            solveTimer = setTimeout(step, delay);
+          }
+          solveTimer = setTimeout(step, 350);
+        });
+
+        /* ---------- Charm frame scaling ---------- */
+        var stage = document.getElementById("stage");
+        var isCharm = document.documentElement.dataset.hatchTarget === "charm";
+        function fitCharm() {
+          if (!isCharm) return;
+          var s = Math.min(window.innerWidth, window.innerHeight) / 480;
+          stage.style.transform = "translate(-50%, -50%) scale(" + s + ")";
+        }
+        if (isCharm) {
+          fitCharm();
+          window.addEventListener("resize", fitCharm);
+          document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+        }
+
+        reset(4);
+      })();
+    </script>
+  </body>
+</html>
