@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Odd One Out — 10 Gentle Memory Games</title>
+<script id="hatch-space-target">
+    (() => {
+      const params = new URLSearchParams(location.hash.slice(1));
+      const root = document.documentElement;
+      const target = params.get("hatch_target");
+      if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+      const widget = params.get("hatch_view") === "widget";
+      root.dataset.hatchView = widget ? "widget" : "app";
+      if (widget) {
+        root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+        root.dataset.hatchInstance = params.get("hatch_instance") || "";
+        const sizes = ["small", "medium", "large", "watch", "watch_round"];
+        root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+        const style = document.createElement("style");
+        style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+        document.head.prepend(style);
+      }
+    })();
+  </script>
+<style>
+:root{
+  --bg:#e6f2ed; --card:#ffffff; --ink:#14201c; --muted:#4a5d57;
+  --teal:#0e6b5e; --teal-dark:#095348; --teal-soft:#d1e9e1;
+  --gold:#f2b705; --gold-soft:#fff3c4; --correct:#15803d; --correct-bg:#dcfce7;
+  --border:#cbdcd6; --shadow:0 4px 0 #cbdcd6;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#0f1f1b; --card:#1a2e29; --ink:#eef7f3; --muted:#a8c2ba; --teal:#2ec4a6; --teal-dark:#2ec4a6; --teal-soft:#243f39; --gold-soft:#3a3410; --border:#35534b; --shadow:0 4px 0 #0a1512; --correct-bg:#14532d; }
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));-webkit-tap-highlight-color:transparent}
+button{min-height:44px;font-family:inherit}
+.app{max-width:700px;margin:0 auto;padding:20px 18px 32px}
+[hidden]{display:none !important}
+
+/* HOME */
+.home-head{text-align:center;padding:4px 4px 6px}
+.home-head h1{font-size:40px;line-height:1.05;margin:6px 0 10px;font-weight:800;letter-spacing:-.02em}
+.home-head h1 span{color:var(--teal)}
+.home-head p{font-size:19px;line-height:1.4;color:var(--muted);font-weight:600;margin:0 auto;max-width:540px}
+.share-note{margin:16px auto 0;background:var(--teal-soft);border-radius:14px;padding:12px 16px;font-size:16px;line-height:1.4;font-weight:600;text-align:center;max-width:560px}
+.game-list{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
+@media(max-width:480px){.game-list{grid-template-columns:1fr 1fr;gap:10px}.home-head h1{font-size:32px}}
+.game-card{background:var(--card);border:2px solid var(--border);border-radius:20px;padding:16px 14px 14px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}
+.game-card .icon{font-size:44px;line-height:1}
+.game-card h2{font-size:19px;margin:2px 0 0;line-height:1.15}
+.game-card p{font-size:14px;line-height:1.35;color:var(--muted);margin:0;flex:1}
+.play-btn{margin-top:8px;background:var(--teal);color:#fff;border:none;border-radius:999px;padding:12px 22px;font-size:17px;font-weight:800;cursor:pointer;min-height:48px;width:100%;box-shadow:0 4px 0 var(--teal-dark)}
+.play-btn:active{transform:translateY(2px);box-shadow:0 2px 0 var(--teal-dark)}
+
+/* GAME VIEW */
+.topbar{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.back-btn{background:var(--card);border:2px solid var(--border);border-radius:999px;padding:10px 16px;font-size:16px;font-weight:800;color:var(--ink);cursor:pointer;min-height:48px}
+.game-title{font-size:26px;font-weight:800;margin:0;line-height:1.1}
+.scorebar{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:10px 0 12px}
+.pill{background:var(--card);border:2px solid var(--border);border-radius:999px;padding:8px 16px;display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px;min-height:44px}
+.pill small{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:800}
+.stars{font-size:18px;letter-spacing:2px}
+.stars .on{color:#d97706}.stars .off{opacity:.25}
+.message{min-height:58px;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px 14px;border-radius:16px;font-size:19px;font-weight:700;line-height:1.3;margin-bottom:14px;background:var(--teal-soft)}
+.message.good{background:var(--correct-bg);color:var(--correct);border:2px solid var(--correct)}
+.message.try{background:var(--gold-soft);color:#7a5a00;border:2px solid var(--gold)}
+@media (prefers-color-scheme: dark){.message.good{color:#86efac}.message.try{color:#fde68a}}
+.stage{min-height:200px}
+.controls{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:18px}
+.btn-next{background:var(--teal);color:#fff;border:none;border-radius:999px;padding:14px 32px;font-size:20px;font-weight:800;cursor:pointer;min-height:56px;min-width:230px;box-shadow:0 5px 0 var(--teal-dark)}
+.btn-next:active{transform:translateY(2px)}
+.btn-soft{background:var(--card);color:var(--ink);border:2px solid var(--border);border-radius:999px;padding:12px 24px;font-size:17px;font-weight:800;cursor:pointer;min-height:52px;min-width:200px}
+.grid{display:grid;gap:12px;margin:0 auto}
+.g4{grid-template-columns:repeat(2,1fr);max-width:420px}
+.g6,.g9{grid-template-columns:repeat(3,1fr);max-width:520px}
+.g12{grid-template-columns:repeat(3,1fr);max-width:540px}
+@media(min-width:560px){.g12{grid-template-columns:repeat(4,1fr);max-width:600px}}
+.tile{background:var(--card);border:3px solid var(--border);border-radius:20px;box-shadow:var(--shadow);aspect-ratio:1;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:6px;position:relative;font-size:56px;line-height:1}
+.tile:active{transform:scale(.97)}
+.tile:focus-visible,.play-btn:focus-visible,.btn-next:focus-visible,.back-btn:focus-visible{outline:4px solid var(--teal);outline-offset:2px}
+.g4 .tile{font-size:64px}.g12 .tile{font-size:48px}
+.tile.correct{border-color:var(--correct);background:var(--correct-bg);box-shadow:0 4px 0 var(--correct)}
+.tile.wrong{border-color:var(--gold);background:var(--gold-soft)}
+.tile.dim{opacity:.5}.tile.lit{border-color:var(--teal);background:var(--teal-soft);transform:scale(1.04)}
+.tile:disabled{cursor:default}
+.choices{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+.choice{background:var(--card);border:3px solid var(--border);border-radius:18px;box-shadow:var(--shadow);padding:16px 22px;font-size:24px;font-weight:800;cursor:pointer;min-height:64px;min-width:96px;color:var(--ink)}
+.choice.correct{border-color:var(--correct);background:var(--correct-bg)}
+.choice.wrong{border-color:var(--gold);background:var(--gold-soft)}
+.big-show{text-align:center;padding:22px 10px}
+.big-show .huge{font-size:56px;line-height:1.2;font-weight:800;letter-spacing:.02em;word-break:break-word}
+.big-show .huge.small{font-size:38px}
+.word-cards{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.word-card{background:var(--card);border:2px solid var(--border);border-radius:14px;padding:14px 18px;font-size:24px;font-weight:800}
+.color-row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.color-btn{width:84px;height:84px;border-radius:20px;border:4px solid var(--border);cursor:pointer;padding:0}
+.color-btn.lit{transform:scale(1.1);border-color:var(--ink)}
+.pattern-row{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;font-size:44px;padding:14px 0}
+.pattern-row .q{width:64px;height:64px;border:3px dashed var(--muted);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:30px;color:var(--muted)}
+.star-field{background:var(--card);border:2px solid var(--border);border-radius:20px;padding:18px;font-size:40px;line-height:1.5;text-align:center;letter-spacing:10px;max-width:460px;margin:0 auto}
+.finish{text-align:center;background:var(--card);border:2px solid var(--border);border-radius:24px;padding:26px 20px}
+.finish .big{font-size:60px}.finish h2{font-size:27px;margin:10px 0 6px}.finish p{font-size:18px;color:var(--muted);line-height:1.45;margin:0 0 16px}
+.hint{text-align:center;color:var(--muted);font-size:15px;margin-top:14px;line-height:1.4}
+
+/* CHARM */
+html[data-hatch-target="charm"]{color-scheme:dark only}
+html[data-hatch-target="charm"] body{background:#0f1f1b;overflow:hidden}
+html[data-hatch-target="charm"] .app{position:fixed;left:50%;top:50%;width:480px;height:480px;max-width:480px;padding:66px 52px 10px;transform-origin:center center;overflow:hidden;display:flex;flex-direction:column}
+html[data-hatch-target="charm"] .home-head h1{font-size:24px;color:#eef7f3}
+html[data-hatch-target="charm"] .game-title{font-size:20px;color:#eef7f3}
+html[data-hatch-target="charm"] .message{min-height:38px;font-size:15px;margin-bottom:8px;padding:6px 8px}
+html[data-hatch-target="charm"] .scorebar{margin:4px 0 6px}
+html[data-hatch-target="charm"] .pill{min-height:32px;padding:4px 10px;font-size:13px;background:#1a2e29;border-color:#35534b;color:#eef7f3}
+html[data-hatch-target="charm"] .grid{gap:8px}
+html[data-hatch-target="charm"] .g4{max-width:216px}
+html[data-hatch-target="charm"] .g6,html[data-hatch-target="charm"] .g9,html[data-hatch-target="charm"] .g12{max-width:264px;grid-template-columns:repeat(3,1fr)}
+html[data-hatch-target="charm"] .tile{border-radius:12px;border-width:2px;font-size:32px !important;min-height:64px}
+html[data-hatch-target="charm"] .controls{margin-top:8px}
+html[data-hatch-target="charm"] .btn-next{min-height:48px;min-width:180px;font-size:16px;padding:8px 16px}
+html[data-hatch-target="charm"] .hint,html[data-hatch-target="charm"] .share-note{display:none}
+html[data-hatch-target="charm"] .topbar{margin-bottom:2px}
+html[data-hatch-target="charm"] .back-btn{min-height:40px;padding:6px 12px;font-size:14px;background:#1a2e29;color:#eef7f3;border-color:#35534b}
+</style>
+</head>
+<body>
+<main class="app" id="app">
+  <!-- HOME -->
+  <section id="homeView">
+    <div class="home-head">
+      <h1>10 Gentle <span>Memory Games</span></h1>
+      <p>Pick any game below. Big pictures, big buttons.<br />No timer — take all the time you need.</p>
+    </div>
+    <div class="share-note">📤 <strong>To send a game to a friend:</strong> send them the link to this page. All 10 games are inside this one link — they tap a game and play.</div>
+    <div class="game-list" id="gameList"></div>
+    <p class="hint">Made for players with memory problems.<br />Wrong taps are fine — every game just says “try again.”</p>
+  </section>
+
+  <!-- GAME -->
+  <section id="gameView" hidden>
+    <div class="topbar">
+      <button class="back-btn" id="backBtn" type="button">← All Games</button>
+      <h2 class="game-title" id="gameTitle">Game</h2>
+    </div>
+    <div class="scorebar">
+      <div class="pill"><small>Round</small> <span id="roundLabel">1 of 5</span></div>
+      <div class="pill"><small>Stars</small> <span class="stars" id="starsLabel"></span></div>
+    </div>
+    <div class="message" id="message" role="status" aria-live="polite">Take your time.</div>
+    <div class="stage" id="stage"></div>
+    <div class="controls" id="controls"></div>
+  </section>
+</main>
+
+<script>
+(function(){
+"use strict";
+function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+var audioCtx=null;
+function chime(){try{if(!audioCtx){var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;audioCtx=new AC();}if(audioCtx.state==="suspended")audioCtx.resume();var t=audioCtx.currentTime;var g=audioCtx.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.32,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+0.5);g.connect(audioCtx.destination);[523.25,783.99].forEach(function(f,i){var o=audioCtx.createOscillator();o.type="sine";o.frequency.value=f;o.connect(g);o.start(t+i*0.12);o.stop(t+i*0.12+0.3);});}catch(e){} if(navigator.vibrate){try{navigator.vibrate(16);}catch(e){}}}
+
+var GAMES=[
+ {id:"color", icon:"🔴", name:"Color Echo", desc:"Watch the colors light up, then tap them in the same order."},
+ {id:"number", icon:"🔢", name:"Number Recall", desc:"Look at a number, hide it, then pick it from three choices."},
+ {id:"word", icon:"📝", name:"Word Recall", desc:"Look at three words, hide them, then find them again."},
+ {id:"change", icon:"🔍", name:"Spot the Change", desc:"Look at the pictures, then find the one that changed."},
+ {id:"path", icon:"👣", name:"Path Memory", desc:"Watch a path light up, then tap the same squares in order."},
+ {id:"order", icon:"1️⃣", name:"In Order", desc:"Tap the numbers in order — 1, then 2, then 3…"},
+ {id:"odd", icon:"🍎", name:"Odd One Out", desc:"All the pictures are the same except one. Tap the different one."},
+ {id:"shape", icon:"⭐", name:"Shape Match", desc:"Look at the shape on top, then tap the matching shape below."},
+ {id:"count", icon:"✨", name:"Count the Stars", desc:"Count the stars, then tap how many you counted."},
+ {id:"pattern", icon:"🔵", name:"Finish the Pattern", desc:"See what comes next in the pattern and tap it."}
+];
+var TOTAL_ROUNDS=5;
+var state={game:null,round:1,stars:0,locked:false};
+
+var homeView=document.getElementById('homeView');
+var gameView=document.getElementById('gameView');
+var stage=document.getElementById('stage');
+var controls=document.getElementById('controls');
+var message=document.getElementById('message');
+var roundLabel=document.getElementById('roundLabel');
+var starsLabel=document.getElementById('starsLabel');
+var gameTitle=document.getElementById('gameTitle');
+
+// Build home list
+var list=document.getElementById('gameList');
+GAMES.forEach(function(g){
+  var card=el('div','game-card');
+  var ic=el('div','icon',g.icon); ic.setAttribute('aria-hidden','true');
+  card.appendChild(ic);
+  card.appendChild(el('h2',null,g.name));
+  card.appendChild(el('p',null,g.desc));
+  var b=el('button','play-btn','Play ▶'); b.type='button';
+  b.setAttribute('aria-label','Play '+g.name);
+  b.addEventListener('click',function(){startGame(g);});
+  card.appendChild(b);
+  list.appendChild(card);
+});
+document.getElementById('backBtn').addEventListener('click',showHome);
+
+function showHome(){ homeView.hidden=false; gameView.hidden=true; state.game=null; window.scrollTo(0,0); }
+function setMsg(t,kind){ message.textContent=t; message.className='message'+(kind?' '+kind:''); }
+function renderStars(){ starsLabel.innerHTML=''; for(var i=0;i<TOTAL_ROUNDS;i++){var s=el('span',i<state.stars?'on':'off', i<state.stars?'★':'☆'); starsLabel.appendChild(s);} }
+function startGame(g){ state.game=g; state.round=1; state.stars=0; homeView.hidden=true; gameView.hidden=false; gameTitle.textContent=g.icon+' '+g.name; renderStars(); loadRound(); window.scrollTo(0,0); }
+function loadRound(){ state.locked=false; roundLabel.textContent=state.round+' of '+TOTAL_ROUNDS; stage.innerHTML=''; controls.innerHTML=''; PLAY[state.game.id](); }
+function winRound(text){ if(state.locked)return; state.locked=true; state.stars++; renderStars(); setMsg(text||'You did it! Well done.','good'); chime(); controls.innerHTML=''; var b=el('button','btn-next', state.round>=TOTAL_ROUNDS?'See Your Finish →':'Next Round →'); b.type='button'; b.addEventListener('click',function(){ if(state.round>=TOTAL_ROUNDS){showFinish();} else {state.round++; loadRound();} }); controls.appendChild(b); b.focus({preventScroll:true}); }
+function tryAgain(text){ setMsg(text||'Good try. Look again — you can do it.','try'); }
+function showFinish(){ stage.innerHTML=''; controls.innerHTML=''; setMsg('All done. You should be proud.','good'); var f=el('div','finish'); f.appendChild(el('div','big','🏆')); var h=el('h2',null,'You finished '+state.game.name+'!'); f.appendChild(h); var p=el('p',null,'You earned '+state.stars+' of '+TOTAL_ROUNDS+' stars. Great playing.'); f.appendChild(p); stage.appendChild(f); var again=el('button','btn-next','Play Again ↻'); again.type='button'; again.addEventListener('click',function(){state.round=1;state.stars=0;renderStars();loadRound();}); controls.appendChild(again); var home=el('button','btn-soft','← All Games'); home.type='button'; home.addEventListener('click',showHome); controls.appendChild(home); }
+function softBtn(label,fn){ var b=el('button','btn-soft',label); b.type='button'; b.addEventListener('click',fn); return b; }
+function choiceBtn(label,correct,onWin,onWrong){ var b=el('button','choice',label); b.type='button'; b.addEventListener('click',function(){ if(state.locked)return; if(correct){b.classList.add('correct'); onWin&&onWin();} else {b.classList.add('wrong'); tryAgain(); setTimeout(function(){b.classList.remove('wrong');},450); onWrong&&onWrong();} }); return b; }
+
+var PLAY={};
+
+/* 1 COLOR ECHO */
+PLAY.color=function(){
+  var colors=[{n:'Red',c:'#ef4444'},{n:'Blue',c:'#3b82f6'},{n:'Yellow',c:'#facc15'},{n:'Green',c:'#22c55e'}];
+  var len=state.round+1; var seq=[]; for(var i=0;i<len;i++) seq.push(Math.floor(Math.random()*4));
+  var step=0, inputOpen=false;
+  setMsg('Watch the colors light up. Remember the order.');
+  var row=el('div','color-row'); stage.appendChild(row);
+  var btns=colors.map(function(col,idx){ var b=el('button','color-btn'); b.type='button'; b.style.background=col.c; b.setAttribute('aria-label',col.n); b.addEventListener('click',function(){ if(!inputOpen||state.locked)return; flash(idx,180); if(idx===seq[step]){ step++; if(step>=seq.length){ inputOpen=false; winRound('Perfect! You tapped all '+len+' colors in order.'); } else setMsg('Good — '+step+' done. Keep going.'); } else { tryAgain('That color was not next. Tap “Watch Again” to see the order once more.'); inputOpen=false; } }); row.appendChild(b); return b; });
+  function flash(idx,dur){ btns[idx].classList.add('lit'); setTimeout(function(){btns[idx].classList.remove('lit');},dur||350); }
+  function playSeq(){ inputOpen=false; step=0; setMsg('Watch carefully…'); var k=0; var iv=setInterval(function(){ if(k>0){} if(k>=seq.length){ clearInterval(iv); inputOpen=true; setMsg('Your turn! Tap the colors in the same order.'); return; } flash(seq[k],420); k++; },650); }
+  controls.appendChild(softBtn('▶ Watch the Colors',playSeq));
+  var again=softBtn('↻ Watch Again',playSeq); controls.appendChild(again);
+  setTimeout(playSeq,600);
+};
+
+/* 2 NUMBER RECALL */
+PLAY.number=function(){
+  var len=2+state.round; var num=''; for(var i=0;i<len;i++) num+=Math.floor(Math.random()*9)+1;
+  setMsg('Look at the number. When you are ready, hide it.');
+  var show=el('div','big-show'); var huge=el('div','huge',num); show.appendChild(huge); stage.appendChild(show);
+  controls.appendChild(softBtn('Hide the Number — I’m Ready',function(){
+    stage.innerHTML=''; controls.innerHTML=''; setMsg('Which number did you see? Tap it.');
+    var opts=shuffle([num, String(parseInt(num,10)+3), String(parseInt(num,10)-2<0?parseInt(num,10)+11:parseInt(num,10)-2)]);
+    // ensure unique
+    opts=Array.from(new Set(opts)); while(opts.length<3) opts.push(String(parseInt(num,10)+opts.length+5));
+    var row=el('div','choices'); opts.forEach(function(o){ row.appendChild(choiceBtn(o, o===num, function(){winRound('That’s right! The number was '+num+'.');})); }); stage.appendChild(row);
+  }));
+};
+
+/* 3 WORD RECALL */
+PLAY.word=function(){
+  var pool=['Apple','Dog','Chair','Sun','Book','Fish','Tree','Cake','Bird','Hat','Moon','Car','Egg','Key','Ball','Milk'];
+  var picks=shuffle(pool).slice(0,3); var distract=shuffle(pool.filter(function(w){return picks.indexOf(w)<0;})).slice(0,3);
+  setMsg('Look at these three words. Remember them.');
+  var wrap=el('div','big-show'); var wc=el('div','word-cards'); picks.forEach(function(w){wc.appendChild(el('div','word-card',w));}); wrap.appendChild(wc); stage.appendChild(wrap);
+  controls.appendChild(softBtn('Hide the Words — I’m Ready',function(){
+    stage.innerHTML=''; controls.innerHTML=''; setMsg('Tap the three words you saw.');
+    var found=0; var row=el('div','choices');
+    shuffle(picks.concat(distract)).forEach(function(w){ var isP=picks.indexOf(w)>=0; var b=el('button','choice',w); b.type='button'; b.style.fontSize='20px'; b.addEventListener('click',function(){ if(state.locked||b.disabled)return; if(isP){ b.classList.add('correct'); b.disabled=true; found++; if(found>=3) winRound('You found all three words: '+picks.join(', ')+'.'); else setMsg('Good — '+found+' found. Find '+(3-found)+' more.'); } else { b.classList.add('wrong'); tryAgain('That word was not in the list. Keep looking.'); setTimeout(function(){b.classList.remove('wrong');},450); } }); row.appendChild(b); });
+    stage.appendChild(row);
+  }));
+};
+
+/* 4 SPOT THE CHANGE */
+PLAY.change=function(){
+  var sets=[{a:'🍎',b:'🍐'},{a:'🐶',b:'🐱'},{a:'🌻',b:'🌷'},{a:'🚗',b:'🚌'},{a:'⭐',b:'🌙'},{a:'🍓',b:'🍒'}];
+  var s=sets[Math.floor(Math.random()*sets.length)]; var size=6; var changed=Math.floor(Math.random()*size); var phase=0;
+  setMsg('Look at all the pictures. Remember them.');
+  var grid=el('div','grid g6'); stage.appendChild(grid);
+  var tiles=[];
+  for(var i=0;i<size;i++){ (function(idx){ var t=el('button','tile',s.a); t.type='button'; t.addEventListener('click',function(){ if(phase===0||state.locked)return; if(idx===changed){ t.classList.add('correct'); winRound('You spotted it! That picture changed.'); } else { t.classList.add('wrong'); tryAgain('That one stayed the same. Look for the changed one.'); setTimeout(function(){t.classList.remove('wrong');},450); } }); tiles.push(t); grid.appendChild(t); })(i); }
+  controls.appendChild(softBtn('Show the Change — I’m Ready',function(){ phase=1; tiles[changed].textContent=s.b; controls.innerHTML=''; setMsg('One picture changed. Tap the one that is different now.'); }));
+};
+
+/* 5 PATH MEMORY */
+PLAY.path=function(){
+  var len=state.round+2; var seq=[]; while(seq.length<len){ var n=Math.floor(Math.random()*9); seq.push(n); }
+  var step=0, open=false;
+  setMsg('Watch the squares light up. Remember the path.');
+  var grid=el('div','grid g9'); stage.appendChild(grid); var tiles=[];
+  for(var i=0;i<9;i++){ (function(idx){ var t=el('button','tile','·'); t.type='button'; t.style.fontSize='28px'; t.addEventListener('click',function(){ if(!open||state.locked)return; if(idx===seq[step]){ t.classList.add('lit'); step++; if(step>=seq.length){ open=false; winRound('You followed the whole path! Well done.'); } else setMsg('Good — keep following the path.'); } else { t.classList.add('wrong'); tryAgain('That square was not next. Tap “Watch Again” to see the path.'); open=false; setTimeout(function(){t.classList.remove('wrong');},450); } }); tiles.push(t); grid.appendChild(t); })(i); }
+  function playSeq(){ open=false; step=0; tiles.forEach(function(t){t.classList.remove('lit');}); setMsg('Watch carefully…'); var k=0; var iv=setInterval(function(){ tiles.forEach(function(t){t.classList.remove('lit');}); if(k>=seq.length){ clearInterval(iv); open=true; setMsg('Your turn! Tap the squares in the same order.'); return; } tiles[seq[k]].classList.add('lit'); k++; },700); }
+  controls.appendChild(softBtn('▶ Watch the Path',playSeq));
+  controls.appendChild(softBtn('↻ Watch Again',playSeq));
+  setTimeout(playSeq,600);
+};
+
+/* 6 IN ORDER */
+PLAY.order=function(){
+  var count=state.round+3; var nums=[]; for(var i=1;i<=count;i++) nums.push(i);
+  var need=1;
+  setMsg('Tap 1 first, then 2, then 3 — in order.');
+  var row=el('div','choices'); stage.appendChild(row);
+  shuffle(nums).forEach(function(n){ var b=el('button','choice',String(n)); b.type='button'; b.style.minWidth='72px'; b.addEventListener('click',function(){ if(state.locked||b.disabled)return; if(n===need){ b.classList.add('correct'); b.disabled=true; need++; if(need>count) winRound('You tapped every number in order!'); else setMsg('Good! Now tap '+need+'.'); } else { b.classList.add('wrong'); tryAgain('Not yet — the next number is '+need+'.'); setTimeout(function(){b.classList.remove('wrong');},450); } }); row.appendChild(b); });
+};
+
+/* 7 ODD ONE OUT */
+PLAY.odd=function(){
+  var pairs=[{s:'🍎',o:'🍌'},{s:'🐶',o:'🐱'},{s:'🌻',o:'🌷'},{s:'🚗',o:'🚌'},{s:'🍓',o:'🍇'},{s:'🐴',o:'🐮'},{s:'⚽',o:'🏀'},{s:'🍕',o:'🍔'},{s:'🦋',o:'🐝'},{s:'🐠',o:'🐙'}];
+  var p=pairs[Math.floor(Math.random()*pairs.length)];
+  var size= state.round<=1?4 : state.round<=3?6 : state.round===4?9 : 12;
+  var oddIdx=Math.floor(Math.random()*size);
+  setMsg('Tap the picture that is different.');
+  var grid=el('div','grid g'+size); stage.appendChild(grid);
+  for(var i=0;i<size;i++){ (function(idx){ var isOdd=idx===oddIdx; var t=el('button','tile', isOdd?p.o:p.s); t.type='button'; t.addEventListener('click',function(){ if(state.locked)return; if(isOdd){ t.classList.add('correct'); var all=grid.querySelectorAll('.tile'); all.forEach(function(x){if(x!==t)x.classList.add('dim');}); winRound('You found it! That one was different.'); } else { t.classList.add('wrong'); tryAgain(); setTimeout(function(){t.classList.remove('wrong');},450); } }); grid.appendChild(t); })(i); }
+};
+
+/* 8 SHAPE MATCH */
+PLAY.shape=function(){
+  var shapes=[{t:'●',c:'#ef4444',n:'red circle'},{t:'▲',c:'#3b82f6',n:'blue triangle'},{t:'■',c:'#22c55e',n:'green square'},{t:'★',c:'#eab308',n:'yellow star'},{t:'♥',c:'#ec4899',n:'pink heart'},{t:'◆',c:'#8b5cf6',n:'purple diamond'}];
+  var target=shapes[Math.floor(Math.random()*shapes.length)];
+  var others=shuffle(shapes.filter(function(s){return s!==target;})).slice(0,3);
+  setMsg('Tap the shape below that matches the one on top.');
+  var show=el('div','big-show'); var huge=el('div','huge',target.t); huge.style.color=target.c; show.appendChild(huge); stage.appendChild(show);
+  var row=el('div','choices'); stage.appendChild(row);
+  shuffle([target].concat(others)).forEach(function(s){ var b=el('button','choice',s.t); b.type='button'; b.style.color=s.c; b.style.fontSize='44px'; b.setAttribute('aria-label',s.n); b.addEventListener('click',function(){ if(state.locked)return; if(s===target){ b.classList.add('correct'); winRound('That’s a match! Well done.'); } else { b.classList.add('wrong'); tryAgain('That shape is different. Look at the top shape again.'); setTimeout(function(){b.classList.remove('wrong');},450); } }); row.appendChild(b); });
+};
+
+/* 9 COUNT THE STARS */
+PLAY.count=function(){
+  var n=3+Math.floor(Math.random()*8)+(state.round>3?2:0); // 3-12
+  setMsg('Count the stars slowly. Then tap the number.');
+  var field=el('div','star-field'); var txt=''; for(var i=0;i<n;i++) txt+='⭐'; field.textContent=txt; stage.appendChild(field);
+  var opts=shuffle(Array.from(new Set([n,n+1,Math.max(1,n-1)])));
+  var row=el('div','choices'); row.style.marginTop='16px'; stage.appendChild(row);
+  opts.forEach(function(o){ row.appendChild(choiceBtn(String(o), o===n, function(){winRound('That’s right — there were '+n+' stars!');})); });
+};
+
+/* 10 FINISH THE PATTERN */
+PLAY.pattern=function(){
+  var pats=[
+    {seq:['🔴','🔵','🔴','🔵'],ans:'🔴',opts:['🔴','🔵','🟢']},
+    {seq:['⭐','⭐','🌙','⭐','⭐'],ans:'🌙',opts:['🌙','⭐','☀️']},
+    {seq:['🍎','🍎','🍌','🍎','🍎'],ans:'🍌',opts:['🍌','🍎','🍇']},
+    {seq:['🐶','🐱','🐶','🐱'],ans:'🐶',opts:['🐶','🐱','🐰']},
+    {seq:['🔺','🔺','🔵','🔺','🔺'],ans:'🔵',opts:['🔵','🔺','🟢']},
+    {seq:['🌻','🌷','🌻','🌷'],ans:'🌻',opts:['🌻','🌷','🌹']}
+  ];
+  var p=pats[Math.floor(Math.random()*pats.length)];
+  setMsg('What comes next in the pattern? Tap it.');
+  var rowp=el('div','pattern-row'); p.seq.forEach(function(s){ rowp.appendChild(el('span',null,s)); }); var q=el('span','q','?'); rowp.appendChild(q); stage.appendChild(rowp);
+  var row=el('div','choices'); stage.appendChild(row);
+  shuffle(p.opts).forEach(function(o){ var b=el('button','choice',o); b.type='button'; b.style.fontSize='36px'; b.addEventListener('click',function(){ if(state.locked)return; if(o===p.ans){ b.classList.add('correct'); q.textContent=o; q.style.borderStyle='solid'; winRound('You finished the pattern! Great thinking.'); } else { b.classList.add('wrong'); tryAgain('Look at the pattern again — what repeats?'); setTimeout(function(){b.classList.remove('wrong');},450); } }); row.appendChild(b); });
+};
+
+// Charm: open Odd One Out directly, compact fit
+function fitCharm(){
+  if(document.documentElement.dataset.hatchTarget!=='charm')return;
+  var app=document.getElementById('app');
+  var s=Math.min(window.innerWidth,window.innerHeight)/480;
+  app.style.transform='translate(-50%,-50%) scale('+s+')';
+}
+window.addEventListener('resize',fitCharm);
+document.addEventListener('contextmenu',function(e){ if(document.documentElement.dataset.hatchTarget==='charm') e.preventDefault(); });
+fitCharm();
+if(document.documentElement.dataset.hatchTarget==='charm'){
+  var oddGame=GAMES.filter(function(g){return g.id==='odd';})[0];
+  document.getElementById('backBtn').style.display='none';
+  startGame(oddGame);
+}
+})();
+</script>
+</body>
+</html>

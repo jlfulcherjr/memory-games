@@ -1,0 +1,1060 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <script id="hatch-space-target">
+      (() => {
+        const params = new URLSearchParams(location.hash.slice(1));
+        const root = document.documentElement;
+        const target = params.get("hatch_target");
+        if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+        const widget = params.get("hatch_view") === "widget";
+        root.dataset.hatchView = widget ? "widget" : "app";
+        if (widget) {
+          root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+          root.dataset.hatchInstance = params.get("hatch_instance") || "";
+          const sizes = ["small", "medium", "large", "watch", "watch_round"];
+          root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+          const style = document.createElement("style");
+          style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+          document.head.prepend(style);
+        }
+      })();
+    </script>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Word Recall — 10 Memory Games</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Fraunces:opsz,wght@9..144,700;9..144,900&display=swap" rel="stylesheet" />
+    <style>
+      :root{
+        --bg:#eef3f1;
+        --bg-soft:#e2ebe7;
+        --card:#ffffff;
+        --ink:#17251f;
+        --ink-soft:#3f554b;
+        --line:#c9d8d1;
+        --teal:#0d6e5f;
+        --teal-dark:#095144;
+        --teal-soft:#d7ece6;
+        --gold:#b7791f;
+        --gold-soft:#f7e8c8;
+        --good:#177245;
+        --good-soft:#d9f0e2;
+        --bad-soft:#fbe3e0;
+        --bad:#9c2b1e;
+        --shadow:0 2px 10px rgba(18,46,36,.10), 0 14px 34px rgba(18,46,36,.08);
+        --radius:20px;
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#101815;
+          --bg-soft:#182420;
+          --card:#1c2a24;
+          --ink:#eef5f1;
+          --ink-soft:#b9cdc3;
+          --line:#33473e;
+          --teal:#3ec9ae;
+          --teal-dark:#7fe0cb;
+          --teal-soft:#1d3d34;
+          --gold:#e3aa3c;
+          --gold-soft:#3d3013;
+          --good:#5fd598;
+          --good-soft:#173d29;
+          --bad-soft:#47211c;
+          --bad:#ff9d8f;
+          --shadow:0 2px 10px rgba(0,0,0,.35), 0 14px 34px rgba(0,0,0,.30);
+        }
+      }
+      *{box-sizing:border-box;}
+      html{-webkit-text-size-adjust:100%;}
+      body{
+        margin:0;
+        background:var(--bg);
+        color:var(--ink);
+        font-family:"Atkinson Hyperlegible", -apple-system, "Segoe UI", Roboto, sans-serif;
+        font-size:19px;
+        line-height:1.5;
+        padding-bottom:max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button{font-family:inherit; cursor:pointer;}
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]){min-height:2rem;}
+      :focus-visible{outline:4px solid var(--gold); outline-offset:3px; border-radius:8px;}
+
+      .wrap{max-width:1060px; margin:0 auto; padding:28px 18px 56px;}
+
+      /* ---------- Header ---------- */
+      .masthead{padding:10px 2px 6px;}
+      .masthead h1{
+        font-family:"Fraunces", Georgia, serif;
+        font-weight:900;
+        font-size:clamp(2.3rem, 6vw, 3.6rem);
+        line-height:1.02;
+        letter-spacing:-.01em;
+        margin:0 0 10px;
+      }
+      .masthead h1 .accent{color:var(--teal);}
+      .masthead p{margin:0; max-width:44ch; font-size:1.16rem; color:var(--ink-soft);}
+      .promises{display:flex; flex-wrap:wrap; gap:10px; margin:22px 0 6px; padding:0; list-style:none;}
+      .promises li{
+        background:var(--card); border:1.5px solid var(--line); border-radius:999px;
+        padding:9px 16px; font-size:1rem; font-weight:700; display:flex; align-items:center; gap:9px;
+      }
+      .promises .dot{width:11px; height:11px; border-radius:50%; background:var(--teal); flex:none;}
+      .promises li:nth-child(2) .dot{background:var(--gold);}
+      .promises li:nth-child(3) .dot{background:#7a5fd0;}
+      @media (prefers-color-scheme: dark){ .promises li:nth-child(3) .dot{background:#b49af5;} }
+
+      /* ---------- Home grid ---------- */
+      .grid{
+        display:grid; gap:16px; margin-top:26px;
+        grid-template-columns:repeat(auto-fill, minmax(300px, 1fr));
+      }
+      .game-card{
+        background:var(--card); border:1.5px solid var(--line); border-radius:var(--radius);
+        padding:22px 22px 20px; box-shadow:var(--shadow);
+        display:flex; flex-direction:column; gap:8px;
+      }
+      .game-card .top{display:flex; align-items:center; gap:14px;}
+      .num{
+        width:52px; height:52px; flex:none; border-radius:16px;
+        display:grid; place-items:center;
+        font-family:"Fraunces", Georgia, serif; font-weight:900; font-size:1.55rem; color:#fff;
+        background:var(--c, var(--teal));
+      }
+      .game-card h2{font-size:1.42rem; line-height:1.15; margin:0; font-weight:700;}
+      .game-card .kind{font-size:.92rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--ink-soft); margin:0;}
+      .game-card p.how{margin:2px 0 8px; color:var(--ink-soft); font-size:1.05rem; flex:1;}
+      .play-btn{
+        min-height:56px; border:none; border-radius:14px;
+        background:var(--teal); color:#fff;
+        font-size:1.18rem; font-weight:700; padding:12px 20px; width:100%;
+      }
+      .play-btn:active{background:var(--teal-dark);}
+      @media (prefers-color-scheme: dark){ .play-btn{color:#0b1512;} }
+      .game-link{
+        display:inline-flex; align-items:center; min-height:44px; padding:6px 4px;
+        color:var(--teal); font-weight:700; font-size:1rem; text-decoration:underline; text-underline-offset:3px;
+      }
+      .game-link .frag{color:var(--ink-soft); font-weight:400; text-decoration:none; margin-left:8px; font-size:.94rem;}
+
+      .tip{
+        margin-top:30px; background:var(--gold-soft); border-radius:var(--radius);
+        padding:20px 22px; font-size:1.05rem;
+      }
+      .tip strong{display:block; font-size:1.12rem; margin-bottom:4px;}
+      .tip p{margin:0;}
+
+      /* ---------- Game view ---------- */
+      #gameView{display:none;}
+      #gameView.open{display:block;}
+      #homeView.hidden{display:none;}
+      .back-btn{
+        min-height:52px; border:2px solid var(--line); background:var(--card); color:var(--ink);
+        border-radius:999px; padding:10px 22px 10px 16px; font-size:1.08rem; font-weight:700;
+        display:inline-flex; align-items:center; gap:8px;
+      }
+      .game-head{margin:20px 0 6px; display:flex; align-items:center; gap:16px; flex-wrap:wrap;}
+      .game-head .num{width:58px; height:58px; font-size:1.7rem;}
+      .game-head h2{font-family:"Fraunces", Georgia, serif; font-weight:900; font-size:clamp(1.9rem,5vw,2.7rem); margin:0; line-height:1.05;}
+      .game-how{
+        font-size:1.14rem; color:var(--ink-soft); max-width:56ch; margin:6px 0 0;
+      }
+      .round-line{font-weight:700; color:var(--teal); margin:14px 0 0; font-size:1.05rem;}
+      @media (prefers-color-scheme: dark){ .round-line{color:var(--teal);} }
+
+      .stage{
+        background:var(--card); border:1.5px solid var(--line); border-radius:26px;
+        box-shadow:var(--shadow); padding:30px 22px 26px; margin-top:16px;
+        min-height:340px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:22px;
+        text-align:center;
+      }
+      .stage-label{font-size:1rem; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:var(--ink-soft); margin:0;}
+      .big-words{display:flex; flex-wrap:wrap; gap:14px; justify-content:center;}
+      .big-word{
+        font-family:"Fraunces", Georgia, serif; font-weight:900;
+        font-size:clamp(1.7rem, 6vw, 2.6rem); line-height:1.1;
+        background:var(--teal-soft); border-radius:16px; padding:16px 24px;
+      }
+      .big-word.gold{background:var(--gold-soft);}
+      .big-number{
+        font-family:"Fraunces", Georgia, serif; font-weight:900;
+        font-size:clamp(3rem, 12vw, 4.6rem); letter-spacing:.12em; line-height:1;
+      }
+      .big-symbol{font-size:clamp(3rem, 11vw, 4.4rem); line-height:1.1; padding:10px 20px; background:var(--teal-soft); border-radius:16px;}
+      .swatch-row{display:flex; flex-wrap:wrap; gap:14px; justify-content:center;}
+      .swatch{width:92px; height:92px; border-radius:20px; border:3px solid rgba(0,0,0,.14);}
+      .swatch-name{font-size:.95rem; font-weight:700; margin-top:6px;}
+      .swatch-cell{display:flex; flex-direction:column; align-items:center;}
+      .question{font-size:clamp(1.35rem, 4.5vw, 1.8rem); font-weight:700; margin:0; max-width:30ch;}
+      .question .hl{color:var(--teal);}
+
+      .choices{display:grid; gap:12px; width:100%; max-width:640px; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr));}
+      .choices.two{grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));}
+      .choice-btn{
+        min-height:64px; border:2.5px solid var(--line); background:var(--card); color:var(--ink);
+        border-radius:16px; font-size:1.3rem; font-weight:700; padding:14px 12px;
+      }
+      .choice-btn .sub{display:block; font-size:.95rem; font-weight:400; color:var(--ink-soft);}
+      .choice-btn.picked-correct{background:var(--good-soft); border-color:var(--good); color:var(--ink);}
+      .choice-btn.picked-wrong{background:var(--bad-soft); border-color:var(--bad);}
+      .choice-btn:disabled{opacity:.55; cursor:default;}
+      .choice-btn.swatch-btn{min-height:96px; padding:10px;}
+      .choice-btn .sw{width:56px; height:40px; border-radius:10px; margin:0 auto 6px; border:2px solid rgba(0,0,0,.14);}
+      .choice-btn.symbol-btn{font-size:2.2rem; min-height:84px;}
+
+      .main-btn{
+        min-height:60px; border:none; border-radius:16px; background:var(--teal); color:#fff;
+        font-size:1.25rem; font-weight:700; padding:14px 34px;
+      }
+      @media (prefers-color-scheme: dark){ .main-btn{color:#0b1512;} }
+      .main-btn:active{background:var(--teal-dark);}
+      .ghost-btn{
+        min-height:56px; border:2px solid var(--line); background:transparent; color:var(--ink);
+        border-radius:16px; font-size:1.1rem; font-weight:700; padding:12px 26px;
+      }
+      .btn-row{display:flex; gap:12px; flex-wrap:wrap; justify-content:center;}
+
+      .feedback{font-size:1.3rem; font-weight:700; min-height:1.6em; margin:0; max-width:34ch;}
+      .feedback.good{color:var(--good);}
+      .feedback.soft{color:var(--ink-soft); font-weight:400; font-size:1.12rem;}
+      .progress-dots{display:flex; gap:10px; justify-content:center;}
+      .progress-dots span{width:18px; height:18px; border-radius:50%; border:3px solid var(--line); background:transparent;}
+      .progress-dots span.filled{background:var(--teal); border-color:var(--teal);}
+      .win-stars{font-size:2.6rem; letter-spacing:.2em; color:var(--gold); line-height:1;}
+      .win-title{font-family:"Fraunces", Georgia, serif; font-weight:900; font-size:clamp(1.8rem,5vw,2.4rem); margin:0;}
+
+      /* pairs match board */
+      .board{display:grid; gap:12px; grid-template-columns:repeat(4, 1fr); width:100%; max-width:560px;}
+      @media (max-width:520px){ .board{grid-template-columns:repeat(3, 1fr);} }
+      .flip-card{
+        min-height:96px; border-radius:16px; border:2.5px solid var(--line);
+        background:var(--teal); color:#fff; font-size:1.15rem; font-weight:700; padding:8px;
+        display:grid; place-items:center; word-break:break-word;
+      }
+      .flip-card.face{background:var(--card); color:var(--ink);}
+      .flip-card.done{background:var(--good-soft); border-color:var(--good); color:var(--ink);}
+      .flip-card .back-mark{font-family:"Fraunces", Georgia, serif; font-size:2rem; font-weight:900;}
+      @media (prefers-color-scheme: dark){ .flip-card{color:#0b1512;} .flip-card.face,.flip-card.done{color:var(--ink);} }
+
+      /* follow the lights */
+      .pads{display:grid; grid-template-columns:1fr 1fr; gap:14px; width:100%; max-width:440px;}
+      .pad{min-height:118px; border-radius:22px; border:3px solid rgba(0,0,0,.16); font-size:1.15rem; font-weight:700; color:#17251f; opacity:.45;}
+      .pad.lit{opacity:1; box-shadow:0 0 0 5px var(--gold);}
+      .pad.ready{opacity:.85;}
+      .pad span{display:block; font-size:.95rem; font-weight:400;}
+
+      .pair-show{display:flex; flex-direction:column; gap:12px; width:100%; max-width:520px;}
+      .pair-row{
+        display:flex; align-items:center; justify-content:center; gap:14px; flex-wrap:wrap;
+        background:var(--bg-soft); border-radius:16px; padding:14px 18px;
+        font-size:1.35rem; font-weight:700;
+      }
+      .pair-row .arrow{color:var(--teal); font-weight:900;}
+
+      footer{margin-top:44px; color:var(--ink-soft); font-size:.98rem; max-width:60ch;}
+      footer p{margin:0 0 8px;}
+
+      @media (prefers-reduced-motion: reduce){
+        *{transition:none !important; animation:none !important;}
+      }
+
+      /* ---------- Charm ---------- */
+      #charmFrame{display:none;}
+      html[data-hatch-target="charm"] #appRoot{display:none;}
+      html[data-hatch-target="charm"] body{background:#000; color-scheme:dark only;}
+      html[data-hatch-target="charm"] #charmFrame{
+        display:block; position:fixed; left:50%; top:50%;
+        width:480px; height:480px; background:#0d1512; color:#f2f7f4;
+        font-family:"Atkinson Hyperlegible", -apple-system, sans-serif;
+        touch-action:manipulation; user-select:none; -webkit-user-select:none;
+        overflow:hidden;
+      }
+      .charm-name{position:absolute; top:70px; left:0; right:0; text-align:center; font-size:15px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#9fd8c9;}
+      .charm-stage{position:absolute; left:48px; right:48px; top:104px; bottom:96px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; text-align:center;}
+      .charm-words{font-size:34px; font-weight:700; line-height:1.25;}
+      .charm-msg{font-size:19px; color:#cfe4dc; min-height:26px;}
+      .charm-btn{
+        position:absolute; left:48px; right:48px; bottom:44px; height:96px;
+        border:none; border-radius:24px; background:#2ea88d; color:#06110d;
+        font-size:24px; font-weight:700; font-family:inherit;
+      }
+      .charm-grid{position:absolute; left:48px; right:48px; top:150px; display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+      .charm-choice{height:104px; border-radius:20px; border:3px solid #33544a; background:#1a2a24; color:#f2f7f4; font-size:23px; font-weight:700; font-family:inherit;}
+      .charm-choice.right{background:#1e5c3a; border-color:#4cc983;}
+      .charm-choice.wrong{background:#5c2721; border-color:#e07a6a;}
+      .charm-dots{position:absolute; bottom:16px; left:0; right:0; text-align:center; font-size:14px; color:#7d9a8f; letter-spacing:.4em;}
+    </style>
+  </head>
+  <body>
+    <div id="appRoot">
+      <div class="wrap">
+        <!-- HOME -->
+        <div id="homeView">
+          <header class="masthead">
+            <h1>Memory games,<br /><span class="accent">made gentle.</span></h1>
+            <p>Ten short games for working on memory — words, numbers, colors, and pictures. Each one takes about a minute. Play one, or play them all. Every game also opens on its own link — the short name under its Play button, added to the end of this page's address — so you can send someone straight to one game.</p>
+            <ul class="promises">
+              <li><span class="dot"></span>Big, easy-to-tap buttons</li>
+              <li><span class="dot"></span>No timer — your own pace</li>
+              <li><span class="dot"></span>No losing — just try again</li>
+            </ul>
+          </header>
+
+          <main>
+            <div class="grid" id="gameGrid"></div>
+
+            <div class="tip">
+              <strong>A good way to play</strong>
+              <p>Say the words out loud while you look at them — hearing them helps them stick. One or two games a day is plenty. If a game feels hard, play an easier one and come back to it later.</p>
+            </div>
+          </main>
+
+          <footer>
+            <p>These games are for practice and fun. They are not a medical test, and a hard day with them does not mean anything is getting worse — everybody has off days.</p>
+          </footer>
+        </div>
+
+        <!-- GAME -->
+        <div id="gameView" aria-live="polite">
+          <button class="back-btn" id="backBtn" type="button">&#8592; All games</button>
+          <div class="game-head">
+            <div class="num" id="gameNum">1</div>
+            <h2 id="gameTitle">Word Recall</h2>
+          </div>
+          <p class="game-how" id="gameHow"></p>
+          <p class="round-line" id="roundLine"></p>
+          <div class="stage" id="stage"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CHARM -->
+    <div id="charmFrame" aria-hidden="true">
+      <div class="charm-name">Word Recall</div>
+      <div class="charm-stage" id="charmStage">
+        <div class="charm-words" id="charmWords">Ready?</div>
+        <div class="charm-msg" id="charmMsg">Tap Start. Look at the 3 words.</div>
+      </div>
+      <div class="charm-grid" id="charmGrid" style="display:none;"></div>
+      <button class="charm-btn" id="charmBtn" type="button">Start</button>
+      <div class="charm-dots">&#9679;</div>
+    </div>
+
+    <script>
+      /* ================= helpers ================= */
+      function shuffle(arr){
+        var a = arr.slice();
+        for (var i = a.length - 1; i > 0; i--){
+          var j = Math.floor(Math.random() * (i + 1));
+          var t = a[i]; a[i] = a[j]; a[j] = t;
+        }
+        return a;
+      }
+      function pick(arr, n){
+        return shuffle(arr).slice(0, n);
+      }
+      function el(tag, cls, text){
+        var e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text != null) e.textContent = text;
+        return e;
+      }
+      function stageEl(){ return document.getElementById('stage'); }
+      function clearStage(){ var s = stageEl(); s.innerHTML = ''; return s; }
+      function feedback(text, cls){
+        var p = el('p', 'feedback' + (cls ? ' ' + cls : ''), text);
+        p.setAttribute('aria-live', 'polite');
+        return p;
+      }
+      function winBlock(title, note, onAgain){
+        var s = clearStage();
+        s.appendChild(el('div', 'win-stars', '★★★'));
+        s.appendChild(el('h3', 'win-title', title));
+        s.appendChild(feedback(note, 'soft'));
+        var row = el('div', 'btn-row');
+        var again = el('button', 'main-btn', 'Play again');
+        again.type = 'button';
+        again.addEventListener('click', onAgain);
+        var all = el('button', 'ghost-btn', 'All games');
+        all.type = 'button';
+        all.addEventListener('click', goHome);
+        row.appendChild(again); row.appendChild(all);
+        s.appendChild(row);
+        again.focus();
+      }
+      function dots(total, filled){
+        var d = el('div', 'progress-dots');
+        for (var i = 0; i < total; i++){
+          var sp = document.createElement('span');
+          if (i < filled) sp.className = 'filled';
+          d.appendChild(sp);
+        }
+        return d;
+      }
+
+      /* ================= data ================= */
+      var WORDS = ['APPLE','CHAIR','DOG','HOUSE','BIRD','CLOCK','BOOK','SHOE','TREE','CUP','KEY','HAT','FISH','MOON','CAKE','DOOR','HAND','BALL','STAR','RAIN','MILK','ROAD','BOAT','EGG','LAMP','FROG','BEAR','KITE','SOAP','NEST'];
+      var FOODS = ['BREAD','MILK','EGGS','CHEESE','APPLES','BANANAS','CARROTS','CHICKEN','RICE','BUTTER','ORANGES','POTATOES','COFFEE','TEA','SOUP','PASTA'];
+      var COLORS = [
+        {name:'RED', hex:'#d43a2e'},
+        {name:'BLUE', hex:'#2f6fd0'},
+        {name:'GREEN', hex:'#2e9e57'},
+        {name:'YELLOW', hex:'#f2c21c'},
+        {name:'PURPLE', hex:'#7a4fc9'},
+        {name:'ORANGE', hex:'#ef7d1a'}
+      ];
+      var SHAPES = [
+        {sym:'★', name:'STAR'},
+        {sym:'♥', name:'HEART'},
+        {sym:'●', name:'CIRCLE'},
+        {sym:'▲', name:'TRIANGLE'},
+        {sym:'◆', name:'DIAMOND'},
+        {sym:'■', name:'SQUARE'}
+      ];
+      var PAIRS = [
+        {a:'BIRD', b:'NEST'},
+        {a:'DOG', b:'BONE'},
+        {a:'BEE', b:'HONEY'},
+        {a:'COW', b:'MILK'},
+        {a:'FISH', b:'WATER'},
+        {a:'SUN', b:'SKY'},
+        {a:'KEY', b:'LOCK'},
+        {a:'SHOE', b:'FOOT'}
+      ];
+
+      var GAMES = [
+        { id:'word-recall',    num:1,  color:'#0d6e5f', title:'Word Recall',    kind:'Words',        how:'Look at 3 words. Then find those same 3 words in a bigger group.', start:startWordRecall },
+        { id:'number-memory',  num:2,  color:'#2f6fd0', title:'Number Memory',  kind:'Numbers',      how:'Look at 3 numbers, one at a time in order. Then tap them back in the same order.', start:startNumberMemory },
+        { id:'color-order',    num:3,  color:'#c2571b', title:'Color Order',    kind:'Colors',       how:'Look at 3 colors in a row. Then tap the colors in the same order.', start:startColorOrder },
+        { id:'missing-one',    num:4,  color:'#7a4fc9', title:'The Missing One',kind:'Words',        how:'Look at 4 words. One word goes away. Can you tell which one is missing?', start:startMissingOne },
+        { id:'pairs-match',    num:5,  color:'#177245', title:'Pairs Match',    kind:'Matching',     how:'Cards are face down. Turn over two at a time and find the matching pairs.', start:startPairsMatch },
+        { id:'follow-lights',  num:6,  color:'#b7791f', title:'Follow the Lights', kind:'Watch & copy', how:'Watch the squares light up, one by one. Then tap them in the same order.', start:startFollowLights },
+        { id:'shopping-list',  num:7,  color:'#b03a5b', title:'Shopping List',  kind:'Everyday life', how:'Memorize a short shopping list. Then pick those same foods at the store.', start:startShoppingList },
+        { id:'word-pairs',     num:8,  color:'#0e7c86', title:'Word Pairs',     kind:'Words that go together', how:'Look at 3 pairs of words that go together, like BIRD and NEST. Then answer from memory.', start:startWordPairs },
+        { id:'what-changed',   num:9,  color:'#5b6abf', title:'What Changed?',  kind:'Spot the difference', how:'Look at 4 words. Then look again — one word is different. Tap the new one.', start:startWhatChanged },
+        { id:'shape-recall',   num:10, color:'#8a5a18', title:'Shape Recall',   kind:'Pictures',     how:'Look at 3 shapes. Then find those same 3 shapes in a bigger group.', start:startShapeRecall }
+      ];
+
+      var rounds = {};
+      var current = null;
+
+      /* ================= navigation ================= */
+      var homeView = document.getElementById('homeView');
+      var gameView = document.getElementById('gameView');
+
+      function buildGrid(){
+        var grid = document.getElementById('gameGrid');
+        GAMES.forEach(function(g){
+          var card = el('article', 'game-card');
+          var top = el('div', 'top');
+          var num = el('div', 'num', String(g.num));
+          num.style.setProperty('--c', g.color);
+          num.style.background = g.color;
+          var titles = document.createElement('div');
+          titles.appendChild(el('p', 'kind', g.kind));
+          titles.appendChild(el('h2', null, g.title));
+          top.appendChild(num); top.appendChild(titles);
+          card.appendChild(top);
+          card.appendChild(el('p', 'how', g.how));
+          var btn = el('button', 'play-btn', 'Play ' + g.title);
+          btn.type = 'button';
+          btn.style.background = g.color;
+          btn.addEventListener('click', function(){ openGame(g.id, true); });
+          card.appendChild(btn);
+          var link = el('a', 'game-link', 'Open just this game');
+          link.href = '#' + g.id;
+          var frag = el('span', 'frag', '#' + g.id);
+          link.appendChild(frag);
+          link.addEventListener('click', function(e){ e.preventDefault(); openGame(g.id, true); });
+          card.appendChild(link);
+          grid.appendChild(card);
+        });
+      }
+
+      function openGame(id, push){
+        var g = null;
+        GAMES.forEach(function(x){ if (x.id === id) g = x; });
+        if (!g) return;
+        current = g;
+        homeView.classList.add('hidden');
+        gameView.classList.add('open');
+        document.getElementById('gameNum').textContent = g.num;
+        document.getElementById('gameNum').style.background = g.color;
+        document.getElementById('gameTitle').textContent = g.title;
+        document.getElementById('gameHow').textContent = g.how;
+        if (push){
+          try { history.replaceState(null, '', '#' + id); } catch(e){}
+        }
+        window.scrollTo(0, 0);
+        g.start();
+        document.getElementById('backBtn').focus();
+      }
+
+      function goHome(){
+        current = null;
+        gameView.classList.remove('open');
+        homeView.classList.remove('hidden');
+        try { history.replaceState(null, '', location.pathname); } catch(e){}
+        window.scrollTo(0, 0);
+      }
+      document.getElementById('backBtn').addEventListener('click', goHome);
+
+      function setRound(id){
+        rounds[id] = (rounds[id] || 0) + 1;
+        document.getElementById('roundLine').textContent = 'Round ' + rounds[id] + ' — take your time.';
+      }
+
+      /* Shared: show items, then a "hide" button that runs next() */
+      function showThenHide(label, contentNodes, hideText, next){
+        var s = clearStage();
+        s.appendChild(el('p', 'stage-label', label));
+        contentNodes.forEach(function(n){ s.appendChild(n); });
+        var btn = el('button', 'main-btn', hideText);
+        btn.type = 'button';
+        btn.addEventListener('click', next);
+        s.appendChild(btn);
+        btn.focus();
+      }
+      function bigWords(words, gold){
+        var wrap = el('div', 'big-words');
+        words.forEach(function(w){ wrap.appendChild(el('span', 'big-word' + (gold ? ' gold' : ''), w)); });
+        return wrap;
+      }
+      /* Shared picking game: choose all targets from choices */
+      function pickingGame(opts){
+        var s = clearStage();
+        s.appendChild(el('p', 'stage-label', opts.label));
+        s.appendChild(el('p', 'question', opts.question));
+        var fb = feedback('Tap ' + opts.targets.length + ' — ' + opts.targets.length + ' to find.', 'soft');
+        s.appendChild(fb);
+        s.appendChild(dots(opts.targets.length, 0));
+        var grid = el('div', 'choices' + (opts.symbol ? ' ' : ''));
+        var found = 0;
+        var dotBox = s.children[3];
+        shuffle(opts.choices).forEach(function(item){
+          var label = opts.labelOf(item);
+          var btn = el('button', 'choice-btn' + (opts.symbol ? ' symbol-btn' : ''), label);
+          btn.type = 'button';
+          if (opts.symbol && item.name){
+            btn.setAttribute('aria-label', item.name);
+            var sub = el('span', 'sub', item.name);
+            sub.style.fontSize = '1rem';
+            btn.appendChild(sub);
+          }
+          btn.addEventListener('click', function(){
+            if (btn.disabled) return;
+            if (opts.isTarget(item)){
+              btn.classList.add('picked-correct');
+              btn.disabled = true;
+              found++;
+              var newDots = dots(opts.targets.length, found);
+              dotBox.replaceWith(newDots); dotBox = newDots;
+              if (found === opts.targets.length){
+                setTimeout(function(){ winBlock(opts.winTitle, opts.winNote, opts.onAgain); }, 650);
+              } else {
+                fb.textContent = 'That is one. ' + (opts.targets.length - found) + ' more to find.';
+                fb.className = 'feedback good';
+              }
+            } else {
+              btn.classList.add('picked-wrong');
+              btn.disabled = true;
+              fb.textContent = 'Not that one. That is okay — keep looking.';
+              fb.className = 'feedback soft';
+              setTimeout(function(){ btn.classList.remove('picked-wrong'); btn.disabled = false; }, 900);
+            }
+          });
+          grid.appendChild(btn);
+        });
+        s.appendChild(grid);
+      }
+
+      /* ================= Game 1: Word Recall ================= */
+      function startWordRecall(){
+        setRound('word-recall');
+        var targets = pick(WORDS, 3);
+        showThenHide('Look at these 3 words — say them out loud', [bigWords(targets)], 'I am ready — hide the words', function(){
+          var distract = pick(WORDS.filter(function(w){ return targets.indexOf(w) === -1; }), 5);
+          pickingGame({
+            label:'Now find them',
+            question:'Which 3 words did you see?',
+            targets: targets,
+            choices: targets.concat(distract),
+            labelOf: function(w){ return w; },
+            isTarget: function(w){ return targets.indexOf(w) !== -1; },
+            winTitle:'You found all 3!',
+            winNote:'The words were ' + targets.join(', ') + '. Saying them out loud helps them stick.',
+            onAgain: startWordRecall
+          });
+        });
+      }
+
+      /* ================= Game 2: Number Memory ================= */
+      function startNumberMemory(){
+        setRound('number-memory');
+        var seq = pick([1,2,3,4,5,6,7,8,9], 3);
+        showThenHide('Look at these numbers, in order', [el('div','big-number', seq.join('  –  '))], 'I am ready — hide the numbers', function(){
+          var s = clearStage();
+          s.appendChild(el('p','stage-label','Your turn'));
+          s.appendChild(el('p','question','Tap the numbers in the same order.'));
+          var fb = feedback('Tap number 1 of 3.', 'soft');
+          var pos = 0;
+          var dotBox = dots(3, 0);
+          s.appendChild(fb); s.appendChild(dotBox);
+          var grid = el('div','choices');
+          shuffle([1,2,3,4,5,6,7,8,9]).forEach(function(n){
+            var btn = el('button','choice-btn', String(n));
+            btn.type = 'button';
+            btn.style.fontSize = '1.7rem';
+            btn.addEventListener('click', function(){
+              if (n === seq[pos]){
+                btn.classList.add('picked-correct');
+                btn.disabled = true;
+                pos++;
+                var nd = dots(3, pos);
+                dotBox.replaceWith(nd); dotBox = nd;
+                if (pos === 3){
+                  setTimeout(function(){ winBlock('You got the order right!', 'The numbers were ' + seq.join(', ') + '. Nice and steady does it.', startNumberMemory); }, 650);
+                } else {
+                  fb.textContent = 'Good. Now tap number ' + (pos + 1) + ' of 3.';
+                  fb.className = 'feedback good';
+                }
+              } else {
+                btn.classList.add('picked-wrong');
+                fb.textContent = 'Not that one. Think back to the order and try another.';
+                fb.className = 'feedback soft';
+                setTimeout(function(){ btn.classList.remove('picked-wrong'); }, 800);
+              }
+            });
+            grid.appendChild(btn);
+          });
+          s.appendChild(grid);
+        });
+      }
+
+      /* ================= Game 3: Color Order ================= */
+      function startColorOrder(){
+        setRound('color-order');
+        var seq = pick(COLORS, 3);
+        var row = el('div','swatch-row');
+        seq.forEach(function(c){
+          var cell = el('div','swatch-cell');
+          var sw = el('div','swatch'); sw.style.background = c.hex;
+          cell.appendChild(sw); cell.appendChild(el('div','swatch-name', c.name));
+          row.appendChild(cell);
+        });
+        showThenHide('Look at these colors, left to right', [row], 'I am ready — hide the colors', function(){
+          var s = clearStage();
+          s.appendChild(el('p','stage-label','Your turn'));
+          s.appendChild(el('p','question','Tap the colors in the same order.'));
+          var fb = feedback('Tap the first color.', 'soft');
+          var pos = 0;
+          var dotBox = dots(3, 0);
+          s.appendChild(fb); s.appendChild(dotBox);
+          var grid = el('div','choices');
+          shuffle(COLORS).forEach(function(c){
+            var btn = el('button','choice-btn swatch-btn');
+            btn.type = 'button';
+            var sw = el('div','sw'); sw.style.background = c.hex;
+            btn.appendChild(sw);
+            btn.appendChild(document.createTextNode(c.name));
+            btn.addEventListener('click', function(){
+              if (btn.disabled) return;
+              if (c.name === seq[pos].name){
+                btn.classList.add('picked-correct'); btn.disabled = true; pos++;
+                var nd = dots(3, pos); dotBox.replaceWith(nd); dotBox = nd;
+                if (pos === 3){
+                  setTimeout(function(){ winBlock('Colors in the right order!', 'The order was ' + seq.map(function(x){return x.name;}).join(', ') + '.', startColorOrder); }, 650);
+                } else {
+                  fb.textContent = 'Good. Now the next color.'; fb.className = 'feedback good';
+                }
+              } else {
+                btn.classList.add('picked-wrong');
+                fb.textContent = 'Not that one. Picture the row in your mind and try another.';
+                fb.className = 'feedback soft';
+                setTimeout(function(){ btn.classList.remove('picked-wrong'); }, 800);
+              }
+            });
+            grid.appendChild(btn);
+          });
+          s.appendChild(grid);
+        });
+      }
+
+      /* ================= Game 4: The Missing One ================= */
+      function startMissingOne(){
+        setRound('missing-one');
+        var shown = pick(WORDS, 4);
+        var missing = shown[Math.floor(Math.random()*shown.length)];
+        var left = shown.filter(function(w){ return w !== missing; });
+        showThenHide('Look at these 4 words', [bigWords(shown)], 'I am ready — take one away', function(){
+          var s = clearStage();
+          s.appendChild(el('p','stage-label','One word is gone'));
+          s.appendChild(bigWords(left, true));
+          s.appendChild(el('p','question','Which word is missing?'));
+          var fb = feedback('Take your time. Picture the first group.', 'soft');
+          s.appendChild(fb);
+          var grid = el('div','choices');
+          var others = pick(WORDS.filter(function(w){ return shown.indexOf(w) === -1; }), 2);
+          shuffle([missing].concat(others)).forEach(function(w){
+            var btn = el('button','choice-btn', w);
+            btn.type = 'button';
+            btn.addEventListener('click', function(){
+              if (w === missing){
+                btn.classList.add('picked-correct');
+                setTimeout(function(){ winBlock('You spotted it!', missing + ' was the missing word. Good eye.', startMissingOne); }, 600);
+              } else {
+                btn.classList.add('picked-wrong'); btn.disabled = true;
+                fb.textContent = 'Not ' + w + ' — that one is still there. Try another.';
+                fb.className = 'feedback soft';
+              }
+            });
+            grid.appendChild(btn);
+          });
+          s.appendChild(grid);
+        });
+      }
+
+      /* ================= Game 5: Pairs Match ================= */
+      function startPairsMatch(){
+        setRound('pairs-match');
+        var chosen = pick(['SUN','MOON','CAT','DOG','TREE','FISH','CAKE','BOAT','STAR','BOOK'], 6);
+        var cards = shuffle(chosen.concat(chosen));
+        var s = clearStage();
+        s.appendChild(el('p','stage-label','Find the pairs'));
+        var fb = feedback('Tap a card to turn it over. Find two that match.', 'soft');
+        s.appendChild(fb);
+        var board = el('div','board');
+        var first = null, lock = false, matched = 0, moves = 0;
+        cards.forEach(function(word){
+          var btn = el('button','flip-card');
+          btn.type = 'button';
+          var back = el('span','back-mark','?');
+          btn.appendChild(back);
+          btn.addEventListener('click', function(){
+            if (lock || btn.classList.contains('face') || btn.classList.contains('done')) return;
+            btn.classList.add('face');
+            btn.textContent = word;
+            if (!first){ first = btn; return; }
+            moves++;
+            var a = first;
+            if (a.textContent === word && a !== btn){
+              a.classList.add('done'); btn.classList.add('done');
+              matched++;
+              first = null;
+              if (matched === chosen.length){
+                setTimeout(function(){ winBlock('All pairs found!', 'You finished in ' + moves + ' tries. Every try helps your memory practice.', startPairsMatch); }, 700);
+              } else {
+                fb.textContent = 'A match! ' + (chosen.length - matched) + ' pairs left.';
+                fb.className = 'feedback good';
+              }
+            } else {
+              lock = true;
+              fb.textContent = 'Not a match. Try to remember where those are.';
+              fb.className = 'feedback soft';
+              setTimeout(function(){
+                [a, btn].forEach(function(b){
+                  b.classList.remove('face'); b.innerHTML = ''; b.appendChild(el('span','back-mark','?'));
+                });
+                first = null; lock = false;
+              }, 1100);
+            }
+          });
+          board.appendChild(btn);
+        });
+        s.appendChild(board);
+      }
+
+      /* ================= Game 6: Follow the Lights ================= */
+      function startFollowLights(){
+        setRound('follow-lights');
+        var padColors = [COLORS[0], COLORS[1], COLORS[2], COLORS[3]];
+        var seq = pick([0,1,2,3], 3);
+        /* make a true sequence with possible repeats avoided for gentleness: 3 distinct pads */
+        var s = clearStage();
+        s.appendChild(el('p','stage-label','Watch, then copy'));
+        var fb = feedback('Press Start and watch the squares light up.', 'soft');
+        s.appendChild(fb);
+        var padsBox = el('div','pads');
+        var padBtns = [];
+        padColors.forEach(function(c, i){
+          var b = el('button','pad');
+          b.type = 'button';
+          b.style.background = c.hex;
+          b.appendChild(document.createTextNode(c.name));
+          var sub = el('span', null, 'square ' + (i+1));
+          b.appendChild(sub);
+          b.disabled = true;
+          padsBox.appendChild(b); padBtns.push(b);
+        });
+        s.appendChild(padsBox);
+        var pos = 0, playing = false;
+        var startBtn = el('button','main-btn','Start — watch');
+        startBtn.type = 'button';
+        s.appendChild(startBtn);
+        function light(i, ms){
+          return new Promise(function(res){
+            padBtns[i].classList.add('lit');
+            setTimeout(function(){ padBtns[i].classList.remove('lit'); setTimeout(res, 220); }, ms);
+          });
+        }
+        startBtn.addEventListener('click', function(){
+          if (playing) return;
+          playing = true; pos = 0;
+          startBtn.disabled = true;
+          fb.textContent = 'Watch…'; fb.className = 'feedback soft';
+          var chain = Promise.resolve();
+          seq.forEach(function(idx){
+            chain = chain.then(function(){ return light(idx, 750); });
+          });
+          chain.then(function(){
+            fb.textContent = 'Your turn. Tap the squares in the same order.';
+            fb.className = 'feedback good';
+            padBtns.forEach(function(b){ b.disabled = false; b.classList.add('ready'); });
+          });
+        });
+        padBtns.forEach(function(b, i){
+          b.addEventListener('click', function(){
+            if (b.disabled) return;
+            light(i, 300);
+            if (i === seq[pos]){
+              pos++;
+              if (pos === seq.length){
+                padBtns.forEach(function(x){ x.disabled = true; });
+                setTimeout(function(){ winBlock('You followed the lights!', 'You copied all 3 in the right order. Well done.', startFollowLights); }, 600);
+              } else {
+                fb.textContent = 'Good. ' + (seq.length - pos) + ' more.';
+                fb.className = 'feedback good';
+              }
+            } else {
+              fb.textContent = 'That square was not next. Watch again — press Start when you are ready.';
+              fb.className = 'feedback soft';
+              padBtns.forEach(function(x){ x.disabled = true; x.classList.remove('ready'); });
+              startBtn.disabled = false; playing = false; pos = 0;
+            }
+          });
+        });
+      }
+
+      /* ================= Game 7: Shopping List ================= */
+      function startShoppingList(){
+        setRound('shopping-list');
+        var targets = pick(FOODS, 4);
+        var listBox = el('div','pair-show');
+        targets.forEach(function(f){
+          var row = el('div','pair-row');
+          row.appendChild(el('span', null, '•  ' + f));
+          listBox.appendChild(row);
+        });
+        showThenHide('Here is your shopping list — say it out loud', [listBox], 'I am ready — go to the store', function(){
+          var distract = pick(FOODS.filter(function(f){ return targets.indexOf(f) === -1; }), 4);
+          pickingGame({
+            label:'At the store',
+            question:'Pick the 4 foods that were on your list.',
+            targets: targets,
+            choices: targets.concat(distract),
+            labelOf: function(f){ return f; },
+            isTarget: function(f){ return targets.indexOf(f) !== -1; },
+            winTitle:'Shopping done!',
+            winNote:'You got everything on the list: ' + targets.join(', ') + '.',
+            onAgain: startShoppingList
+          });
+        });
+      }
+
+      /* ================= Game 8: Word Pairs ================= */
+      function startWordPairs(){
+        setRound('word-pairs');
+        var chosen = pick(PAIRS, 3);
+        var show = el('div','pair-show');
+        chosen.forEach(function(p){
+          var row = el('div','pair-row');
+          row.appendChild(el('span', null, p.a));
+          row.appendChild(el('span','arrow','goes with'));
+          row.appendChild(el('span', null, p.b));
+          show.appendChild(row);
+        });
+        showThenHide('Look at these 3 pairs', [show], 'I am ready — hide the pairs', function(){
+          var idx = 0;
+          function quiz(){
+            if (idx >= chosen.length){
+              winBlock('All 3 pairs remembered!', 'Pairs like these stick better when you picture them together.', startWordPairs);
+              return;
+            }
+            var p = chosen[idx];
+            var s = clearStage();
+            s.appendChild(el('p','stage-label','Pair ' + (idx+1) + ' of 3'));
+            var q = el('p','question');
+            q.appendChild(document.createTextNode('What goes with '));
+            var hl = el('span','hl', p.a); q.appendChild(hl);
+            q.appendChild(document.createTextNode('?'));
+            s.appendChild(q);
+            var fb = feedback('Think of the pairs you saw.', 'soft');
+            s.appendChild(fb);
+            var grid = el('div','choices');
+            var others = pick(PAIRS.filter(function(x){ return chosen.indexOf(x) === -1; }), 2).map(function(x){ return x.b; });
+            shuffle([p.b].concat(others)).forEach(function(opt){
+              var btn = el('button','choice-btn', opt);
+              btn.type = 'button';
+              btn.addEventListener('click', function(){
+                if (opt === p.b){
+                  btn.classList.add('picked-correct');
+                  idx++;
+                  setTimeout(quiz, 700);
+                } else {
+                  btn.classList.add('picked-wrong'); btn.disabled = true;
+                  fb.textContent = 'Not ' + opt + '. Try another.';
+                  fb.className = 'feedback soft';
+                }
+              });
+              grid.appendChild(btn);
+            });
+            s.appendChild(grid);
+          }
+          quiz();
+        });
+      }
+
+      /* ================= Game 9: What Changed? ================= */
+      function startWhatChanged(){
+        setRound('what-changed');
+        var before = pick(WORDS, 4);
+        var swapAt = Math.floor(Math.random()*4);
+        var newWord = pick(WORDS.filter(function(w){ return before.indexOf(w) === -1; }), 1)[0];
+        var after = before.slice(); after[swapAt] = newWord;
+        showThenHide('Look at these 4 words', [bigWords(before)], 'I am ready — change one word', function(){
+          var s = clearStage();
+          s.appendChild(el('p','stage-label','One word is new'));
+          s.appendChild(el('p','question','Tap the word that was not there before.'));
+          var fb = feedback('Compare this group with the first one in your mind.', 'soft');
+          s.appendChild(fb);
+          var grid = el('div','choices');
+          shuffle(after).forEach(function(w){
+            var btn = el('button','choice-btn', w);
+            btn.type = 'button';
+            btn.addEventListener('click', function(){
+              if (w === newWord){
+                btn.classList.add('picked-correct');
+                setTimeout(function(){ winBlock('You caught the change!', newWord + ' was new — it took the place of ' + before[swapAt] + '.', startWhatChanged); }, 600);
+              } else {
+                btn.classList.add('picked-wrong'); btn.disabled = true;
+                fb.textContent = w + ' was there before. Keep looking.';
+                fb.className = 'feedback soft';
+              }
+            });
+            grid.appendChild(btn);
+          });
+          s.appendChild(grid);
+        });
+      }
+
+      /* ================= Game 10: Shape Recall ================= */
+      function startShapeRecall(){
+        setRound('shape-recall');
+        var targets = pick(SHAPES, 3);
+        var row = el('div','big-words');
+        targets.forEach(function(sh){
+          var cell = el('div','swatch-cell');
+          cell.appendChild(el('span','big-symbol', sh.sym));
+          cell.appendChild(el('div','swatch-name', sh.name));
+          row.appendChild(cell);
+        });
+        showThenHide('Look at these 3 shapes — name them out loud', [row], 'I am ready — hide the shapes', function(){
+          var distract = SHAPES.filter(function(sh){ return targets.indexOf(sh) === -1; });
+          pickingGame({
+            label:'Now find them',
+            question:'Which 3 shapes did you see?',
+            targets: targets,
+            choices: targets.concat(distract),
+            symbol: true,
+            labelOf: function(sh){ return sh.sym; },
+            isTarget: function(sh){ return targets.indexOf(sh) !== -1; },
+            winTitle:'You found all 3 shapes!',
+            winNote:'The shapes were ' + targets.map(function(x){ return x.name; }).join(', ') + '.',
+            onAgain: startShapeRecall
+          });
+        });
+      }
+
+      /* ================= boot ================= */
+      buildGrid();
+      (function(){
+        var hash = (location.hash || '').replace('#','').split('&')[0].split('=')[0];
+        var found = null;
+        GAMES.forEach(function(g){ if (g.id === hash) found = g; });
+        if (found && !document.documentElement.dataset.hatchTarget) openGame(found.id, false);
+      })();
+
+      /* ================= Charm ================= */
+      (function(){
+        var root = document.documentElement;
+        if (root.dataset.hatchTarget !== 'charm') return;
+        var frame = document.getElementById('charmFrame');
+        function fit(){
+          var s = Math.min(window.innerWidth, window.innerHeight) / 480;
+          frame.style.transform = 'translate(-50%, -50%) scale(' + s + ')';
+        }
+        fit();
+        window.addEventListener('resize', fit);
+        frame.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+
+        var wordsEl = document.getElementById('charmWords');
+        var msgEl = document.getElementById('charmMsg');
+        var btn = document.getElementById('charmBtn');
+        var grid = document.getElementById('charmGrid');
+        var stage = document.getElementById('charmStage');
+        var targets = [], found = 0, mode = 'ready';
+
+        function vibrate(ms){ try { if (navigator.vibrate) navigator.vibrate(ms); } catch(e){} }
+
+        function newRound(){
+          targets = pick(WORDS, 3);
+          found = 0; mode = 'show';
+          grid.style.display = 'none'; grid.innerHTML = '';
+          stage.style.display = 'flex';
+          wordsEl.textContent = targets.join('   ');
+          msgEl.textContent = 'Look at the 3 words. Say them out loud.';
+          btn.textContent = 'Hide the words';
+          btn.style.display = 'block';
+        }
+        function ask(){
+          mode = 'ask';
+          stage.style.display = 'none';
+          btn.style.display = 'none';
+          grid.style.display = 'grid';
+          grid.innerHTML = '';
+          var distract = pick(WORDS.filter(function(w){ return targets.indexOf(w) === -1; }), 1);
+          shuffle(targets.concat(distract)).forEach(function(w){
+            var b = document.createElement('button');
+            b.className = 'charm-choice'; b.type = 'button'; b.textContent = w;
+            b.addEventListener('click', function(){
+              if (b.disabled) return;
+              if (targets.indexOf(w) !== -1){
+                b.classList.add('right'); b.disabled = true; found++; vibrate(15);
+                if (found === 3){
+                  grid.style.display = 'none';
+                  stage.style.display = 'flex';
+                  wordsEl.textContent = 'Well done! ★★★';
+                  msgEl.textContent = 'You found all 3 words.';
+                  btn.textContent = 'Play again';
+                  btn.style.display = 'block';
+                  mode = 'ready';
+                }
+              } else {
+                b.classList.add('wrong'); b.disabled = true; vibrate(25);
+                setTimeout(function(){ b.classList.remove('wrong'); b.disabled = false; }, 900);
+              }
+            });
+            grid.appendChild(b);
+          });
+        }
+        btn.onclick = function(){
+          if (btn.textContent === 'Start' || btn.textContent === 'Play again') newRound();
+          else if (btn.textContent === 'Hide the words') ask();
+        };
+      })();
+    </script>
+  </body>
+</html>

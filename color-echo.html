@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Color Echo</title>
+    <script id="hatch-space-target">
+      (() => {
+        const params = new URLSearchParams(location.hash.slice(1));
+        const root = document.documentElement;
+        const target = params.get("hatch_target");
+        if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+        const widget = params.get("hatch_view") === "widget";
+        root.dataset.hatchView = widget ? "widget" : "app";
+        if (widget) {
+          root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+          root.dataset.hatchInstance = params.get("hatch_instance") || "";
+          const sizes = ["small", "medium", "large", "watch", "watch_round"];
+          root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+          const style = document.createElement("style");
+          style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+          document.head.prepend(style);
+        }
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      :root {
+        --bg: #eef1f8;
+        --panel: #ffffff;
+        --panel-2: #e3e8f4;
+        --ink: #182238;
+        --ink-soft: #47536e;
+        --line: #c9d2e4;
+        --accent: #2f4fd0;
+        --accent-ink: #ffffff;
+        --good: #1e7d46;
+        --good-bg: #dff3e6;
+        --warn-bg: #fdf0d7;
+        --shadow: 0 2px 10px rgba(24, 34, 56, 0.10);
+        --red: #d93a2b;
+        --blue: #2f6fd0;
+        --green: #2e9e5b;
+        --amber: #eda812;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0d1322;
+          --panel: #182238;
+          --panel-2: #232f4d;
+          --ink: #eef2ff;
+          --ink-soft: #aab6d3;
+          --line: #35436a;
+          --accent: #7d9bff;
+          --accent-ink: #0d1322;
+          --good: #6fd598;
+          --good-bg: #173d28;
+          --warn-bg: #453512;
+          --shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+        }
+      }
+      * { box-sizing: border-box; }
+      @media (prefers-reduced-motion: reduce) {
+        * { transition: none !important; animation: none !important; }
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Atkinson Hyperlegible", -apple-system, "Segoe UI", Verdana, sans-serif;
+        font-size: 19px;
+        line-height: 1.5;
+      }
+      .frame { max-width: 760px; margin: 0 auto; padding: 22px 16px 48px; }
+
+      header.intro h1 {
+        font-size: clamp(32px, 6vw, 46px);
+        line-height: 1.12;
+        margin: 6px 0 10px;
+      }
+      header.intro p { margin: 0 0 10px; color: var(--ink-soft); font-size: 20px; max-width: 38em; }
+      header.intro p strong { color: var(--ink); }
+      .steps {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        box-shadow: var(--shadow);
+        padding: 14px 18px 14px 40px;
+        margin: 16px 0 22px;
+        font-size: 19px;
+      }
+      .steps li { margin: 4px 0; }
+
+      .gamebox {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        box-shadow: var(--shadow);
+        padding: 20px 20px 24px;
+      }
+      .scoreboard {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 28px;
+        margin-bottom: 6px;
+      }
+      .scoreboard .stat { font-size: 17px; color: var(--ink-soft); }
+      .scoreboard .stat strong { display: block; font-size: 30px; line-height: 1.1; color: var(--ink); }
+      .status {
+        margin: 12px 0 16px;
+        padding: 13px 16px;
+        border-radius: 12px;
+        background: var(--panel-2);
+        font-size: 21px;
+        font-weight: 700;
+        min-height: 60px;
+        display: flex;
+        align-items: center;
+      }
+      .status.good { background: var(--good-bg); color: var(--good); }
+      .status.warn { background: var(--warn-bg); }
+
+      .pads { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 460px; margin: 0 auto; }
+      .pad {
+        height: 132px;
+        border-radius: 18px;
+        border: 4px solid rgba(0, 0, 0, 0.18);
+        font: inherit;
+        font-size: 23px;
+        font-weight: 700;
+        color: #fff;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+        cursor: pointer;
+        opacity: 0.5;
+        transition: opacity 120ms ease, transform 120ms ease;
+      }
+      .pad.lit { opacity: 1; transform: scale(1.045); }
+      .pad:disabled { cursor: default; }
+      .pad.red { background: var(--red); }
+      .pad.blue { background: var(--blue); }
+      .pad.green { background: var(--green); }
+      .pad.amber { background: var(--amber); }
+      .pad:focus-visible, button.btn:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+
+      .progress-dots { display: flex; gap: 8px; justify-content: center; margin-top: 16px; min-height: 16px; }
+      .progress-dots span { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line); background: transparent; }
+      .progress-dots span.done { background: var(--accent); border-color: var(--accent); }
+
+      .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+      button.btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 56px;
+        padding: 10px 24px;
+        border-radius: 12px;
+        border: 2px solid var(--accent);
+        background: var(--accent);
+        color: var(--accent-ink);
+        font: inherit;
+        font-weight: 700;
+        font-size: 20px;
+        cursor: pointer;
+      }
+      button.btn.secondary { background: transparent; color: var(--accent); }
+      button.btn.plain { background: var(--panel-2); border-color: var(--line); color: var(--ink); }
+      button.btn:disabled { opacity: 0.45; cursor: default; }
+
+      footer.note { margin-top: 26px; color: var(--ink-soft); font-size: 17px; max-width: 42em; }
+      footer.note p { margin: 0 0 8px; }
+
+      @media (max-width: 560px) {
+        body { font-size: 18px; }
+        .pad { height: 112px; }
+        button.btn { flex: 1 1 auto; }
+      }
+
+      /* ================= Muse Charm (480×480, never scrolls) ================= */
+      html[data-hatch-target="charm"] { color-scheme: dark only; }
+      html[data-hatch-target="charm"] body { background: #000; overflow: hidden; }
+      html[data-hatch-target="charm"] {
+        --bg: #000000;
+        --panel: #101828;
+        --panel-2: #1c2942;
+        --ink: #f2f5ff;
+        --ink-soft: #aab6d3;
+        --line: #35436a;
+        --accent: #7d9bff;
+        --accent-ink: #0d1322;
+        --good: #6fd598;
+        --good-bg: #173d28;
+        --warn-bg: #453512;
+        --shadow: none;
+      }
+      html[data-hatch-target="charm"] .frame {
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        width: 480px;
+        height: 480px;
+        max-width: none;
+        margin: 0;
+        padding: 0;
+        transform-origin: center center;
+        touch-action: manipulation;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      html[data-hatch-target="charm"] header.intro { display: none; }
+      html[data-hatch-target="charm"] header.intro p,
+      html[data-hatch-target="charm"] .steps,
+      html[data-hatch-target="charm"] footer.note,
+      html[data-hatch-target="charm"] #btn-again,
+      html[data-hatch-target="charm"] #btn-pace,
+      html[data-hatch-target="charm"] #btn-sound { display: none; }
+      html[data-hatch-target="charm"] .gamebox {
+        position: absolute;
+        left: 0; right: 0; top: 0; bottom: 0;
+        border: none;
+        border-radius: 0;
+        background: transparent;
+        padding: 40px 48px 16px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      html[data-hatch-target="charm"] .scoreboard {
+        order: 1;
+        width: 384px;
+        flex-wrap: nowrap;
+        justify-content: space-between;
+        gap: 8px;
+        margin: 0;
+      }
+      html[data-hatch-target="charm"] .scoreboard .stat { font-size: 14px; display: flex; align-items: baseline; gap: 6px; }
+      html[data-hatch-target="charm"] .scoreboard .stat strong { display: inline; font-size: 26px; }
+      html[data-hatch-target="charm"] .status {
+        order: 2;
+        width: 384px;
+        min-height: 46px;
+        margin: 6px 0 8px;
+        padding: 6px 12px;
+        font-size: 18px;
+        text-align: center;
+        justify-content: center;
+      }
+      html[data-hatch-target="charm"] .pads { order: 3; width: 202px; gap: 10px; }
+      html[data-hatch-target="charm"] .pad { height: 96px; font-size: 16px; border-width: 3px; border-radius: 14px; }
+      html[data-hatch-target="charm"] .progress-dots { order: 4; margin-top: 8px; min-height: 13px; }
+      html[data-hatch-target="charm"] .progress-dots span { width: 12px; height: 12px; }
+      html[data-hatch-target="charm"] .controls { order: 5; margin-top: 8px; width: 100%; justify-content: center; }
+      html[data-hatch-target="charm"] #btn-start {
+        width: 260px;
+        min-height: 96px;
+        font-size: 23px;
+        flex: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="frame" id="frame">
+      <header class="intro">
+        <h1>Color Echo</h1>
+        <p>A gentle memory game. Four big colors light up, one after another — <strong>watch the order, then tap the colors back in the same order.</strong> There is no timer and nothing to lose: watch the colors again as many times as you like.</p>
+      </header>
+
+      <ol class="steps">
+        <li>Tap <strong>Start</strong> and watch the colors light up.</li>
+        <li>Tap the same colors in the same order.</li>
+        <li>Get them all right, and the next round adds one more color.</li>
+      </ol>
+
+      <main class="gamebox" aria-label="Color Echo game">
+        <div class="scoreboard">
+          <div class="stat">Colors this round<strong id="stat-length">3</strong></div>
+          <div class="stat">Longest you’ve done<strong id="stat-best">0</strong></div>
+          <div class="stat">Rounds finished<strong id="stat-rounds">0</strong></div>
+        </div>
+
+        <div class="status" id="status" role="status" aria-live="polite">Tap Start when you’re ready.</div>
+
+        <div class="pads" id="pads">
+          <button type="button" class="pad red" data-color="red" disabled>Red</button>
+          <button type="button" class="pad blue" data-color="blue" disabled>Blue</button>
+          <button type="button" class="pad green" data-color="green" disabled>Green</button>
+          <button type="button" class="pad amber" data-color="amber" disabled>Yellow</button>
+        </div>
+
+        <div class="progress-dots" id="dots" aria-hidden="true"></div>
+
+        <div class="controls">
+          <button type="button" class="btn" id="btn-start">Start</button>
+          <button type="button" class="btn secondary" id="btn-again" disabled>Watch the colors again</button>
+          <button type="button" class="btn plain" id="btn-pace" aria-pressed="false">Pace: Gentle</button>
+          <button type="button" class="btn plain" id="btn-sound" aria-pressed="true">Sound: On</button>
+        </div>
+      </main>
+
+      <footer class="note">
+        <p><strong>A note for the player:</strong> missing a color is part of the exercise. Tap “Watch the colors again” any time — it never counts against you. Short sessions are fine; a few rounds a day is a good workout.</p>
+      </footer>
+    </div>
+
+    <script>
+      "use strict";
+      /* ---------- Charm frame scaling ---------- */
+      (function () {
+        if (document.documentElement.dataset.hatchTarget !== "charm") return;
+        var frame = document.getElementById("frame");
+        function fit() {
+          var s = Math.min(window.innerWidth, window.innerHeight) / 480;
+          frame.style.transform = "translate(-50%, -50%) scale(" + s + ")";
+        }
+        fit();
+        window.addEventListener("resize", fit);
+        document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+      })();
+
+      /* ---------- helpers ---------- */
+      var timers = [];
+      function later(fn, ms) { var id = setTimeout(fn, ms); timers.push(id); return id; }
+
+      /* ---------- sound (one master gain, created on a tap) ---------- */
+      var audioCtx = null, masterGain = null, soundOn = true;
+      var TONES = { red: 329.63, blue: 261.63, green: 392.0, amber: 440.0 };
+      function ensureAudio() {
+        if (!soundOn) return;
+        try {
+          if (!audioCtx) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            audioCtx = new AC();
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = 0.45;
+            masterGain.connect(audioCtx.destination);
+          }
+          if (audioCtx.state === "suspended") audioCtx.resume();
+        } catch (e) { audioCtx = null; }
+      }
+      function tone(color, dur) {
+        if (!soundOn || !audioCtx || !masterGain) return;
+        try {
+          var osc = audioCtx.createOscillator();
+          var g = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = TONES[color];
+          g.gain.setValueAtTime(0.9, audioCtx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur / 1000);
+          osc.connect(g); g.connect(masterGain);
+          osc.start();
+          osc.stop(audioCtx.currentTime + dur / 1000 + 0.05);
+        } catch (e) { /* sound is a bonus, never a blocker */ }
+      }
+
+      /* ---------- game ---------- */
+      var LABELS = { red: "Red", blue: "Blue", green: "Green", amber: "Yellow" };
+      var KEYS = ["red", "blue", "green", "amber"];
+      var statusBox = document.getElementById("status");
+      var startBtn = document.getElementById("btn-start");
+      var againBtn = document.getElementById("btn-again");
+      var paceBtn = document.getElementById("btn-pace");
+      var soundBtn = document.getElementById("btn-sound");
+      var dotsBox = document.getElementById("dots");
+      var statLength = document.getElementById("stat-length");
+      var statBest = document.getElementById("stat-best");
+      var statRounds = document.getElementById("stat-rounds");
+      var padEls = {};
+      Array.prototype.forEach.call(document.querySelectorAll(".pad"), function (p) {
+        padEls[p.getAttribute("data-color")] = p;
+        p.addEventListener("click", function () { pressPad(p.getAttribute("data-color")); });
+      });
+
+      var seq = [], entered = 0, length = 3, best = 0, rounds = 0;
+      var mode = "idle"; // idle | showing | player | done
+      var slow = false;
+
+      function setStatus(msg, kind) {
+        statusBox.textContent = msg;
+        statusBox.className = "status" + (kind ? " " + kind : "");
+      }
+      function setPadsEnabled(on) {
+        KEYS.forEach(function (k) { padEls[k].disabled = !on; });
+      }
+      function drawDots() {
+        dotsBox.innerHTML = "";
+        for (var i = 0; i < seq.length; i++) {
+          var s = document.createElement("span");
+          if (i < entered) s.className = "done";
+          dotsBox.appendChild(s);
+        }
+      }
+      function flash(key, onMs, done) {
+        var b = padEls[key];
+        b.classList.add("lit");
+        tone(key, onMs);
+        later(function () {
+          b.classList.remove("lit");
+          later(done, slow ? 320 : 200);
+        }, onMs);
+      }
+      function playSequence(i) {
+        if (mode !== "showing") return;
+        if (i >= seq.length) {
+          mode = "player";
+          entered = 0;
+          drawDots();
+          setPadsEnabled(true);
+          againBtn.disabled = false;
+          setStatus("Your turn — tap the " + seq.length + " colors in the same order.");
+          return;
+        }
+        flash(seq[i], slow ? 950 : 620, function () { playSequence(i + 1); });
+      }
+      function beginRound(newSequence) {
+        ensureAudio();
+        if (newSequence) {
+          seq = [];
+          for (var i = 0; i < length; i++) seq.push(KEYS[Math.floor(Math.random() * KEYS.length)]);
+        }
+        mode = "showing";
+        entered = 0;
+        drawDots();
+        setPadsEnabled(false);
+        startBtn.disabled = true;
+        againBtn.disabled = true;
+        statLength.textContent = String(seq.length);
+        setStatus("Watch the colors…");
+        later(function () { playSequence(0); }, 550);
+      }
+      function pressPad(key) {
+        if (mode !== "player") return;
+        var b = padEls[key];
+        b.classList.add("lit");
+        tone(key, 240);
+        later(function () { b.classList.remove("lit"); }, 240);
+        if (key === seq[entered]) {
+          entered++;
+          drawDots();
+          if (entered === seq.length) {
+            mode = "done";
+            setPadsEnabled(false);
+            againBtn.disabled = true;
+            rounds++;
+            if (seq.length > best) best = seq.length;
+            statBest.textContent = String(best);
+            statRounds.textContent = String(rounds);
+            setStatus("You got all " + seq.length + " colors in order — well done! Tap Start for the next round.", "good");
+            length = Math.min(length + 1, 9);
+            startBtn.disabled = false;
+            startBtn.textContent = "Start — next round (" + length + " colors)";
+          } else {
+            setStatus("That’s right. " + (seq.length - entered) + " to go.");
+          }
+        } else {
+          mode = "done";
+          setPadsEnabled(false);
+          var expected = seq[entered];
+          setStatus("Not quite — the next color was " + LABELS[expected] + ". No harm done: watch the colors again, or start a fresh round.", "warn");
+          againBtn.disabled = false;
+          startBtn.disabled = false;
+          startBtn.textContent = "Start — new round (" + length + " colors)";
+          later(function () {
+            var eb = padEls[expected];
+            eb.classList.add("lit");
+            tone(expected, 500);
+            later(function () { eb.classList.remove("lit"); }, 550);
+          }, 450);
+        }
+      }
+
+      startBtn.addEventListener("click", function () { beginRound(true); });
+      againBtn.addEventListener("click", function () {
+        if (seq.length && mode !== "showing") beginRound(false);
+      });
+      paceBtn.addEventListener("click", function () {
+        slow = !slow;
+        paceBtn.textContent = slow ? "Pace: Slower" : "Pace: Gentle";
+        paceBtn.setAttribute("aria-pressed", slow ? "true" : "false");
+        setStatus(slow ? "Slower pace — the colors will stay lit longer." : "Gentle pace — the regular speed.");
+      });
+      soundBtn.addEventListener("click", function () {
+        soundOn = !soundOn;
+        soundBtn.textContent = soundOn ? "Sound: On" : "Sound: Off";
+        soundBtn.setAttribute("aria-pressed", soundOn ? "true" : "false");
+        if (soundOn) { ensureAudio(); tone("green", 300); }
+      });
+    </script>
+  </body>
+</html>

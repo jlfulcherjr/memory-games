@@ -1,0 +1,1005 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Path Memory — 10 Gentle Memory Games</title>
+    <script id="hatch-space-target">
+    (() => {
+      const params = new URLSearchParams(location.hash.slice(1));
+      const root = document.documentElement;
+      const target = params.get("hatch_target");
+      if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+      const widget = params.get("hatch_view") === "widget";
+      root.dataset.hatchView = widget ? "widget" : "app";
+      if (widget) {
+        root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+        root.dataset.hatchInstance = params.get("hatch_instance") || "";
+        const sizes = ["small", "medium", "large", "watch", "watch_round"];
+        root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+        const style = document.createElement("style");
+        style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+        document.head.prepend(style);
+      }
+    })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Fraunces:opsz,wght@9..144,700;9..144,900&display=swap" rel="stylesheet" />
+    <style>
+      :root{
+        --bg:#eef3f1;
+        --surface:#ffffff;
+        --surface-2:#e3ece8;
+        --ink:#16211d;
+        --ink-soft:#43554d;
+        --line:#c9d8d1;
+        --accent:#0b6e5d;
+        --accent-ink:#ffffff;
+        --accent-soft:#d7ece5;
+        --gold:#b7791f;
+        --gold-soft:#f7e8c8;
+        --good:#177245;
+        --good-soft:#d9f0e0;
+        --warn-soft:#fdeeda;
+        --red:#c0392b; --blue:#2563eb; --green:#1e9e57; --yellow:#e3a008;
+        --shadow:0 2px 10px rgba(18,40,32,.10);
+        --radius:18px;
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#101714;
+          --surface:#1a2420;
+          --surface-2:#232f2a;
+          --ink:#eef5f1;
+          --ink-soft:#b9cbc2;
+          --line:#33463d;
+          --accent:#2fbf9f;
+          --accent-ink:#0a1512;
+          --accent-soft:#173d33;
+          --gold:#e0aa3e;
+          --gold-soft:#3d3013;
+          --good:#4cc38a;
+          --good-soft:#173528;
+          --warn-soft:#3a2c14;
+          --shadow:0 2px 10px rgba(0,0,0,.4);
+        }
+      }
+      *{box-sizing:border-box}
+      html{ -webkit-text-size-adjust:100%; }
+      body{
+        margin:0; background:var(--bg); color:var(--ink);
+        font-family:"Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+        font-size:19px; line-height:1.5;
+        padding-bottom:max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button{ font:inherit; cursor:pointer; min-height:48px; }
+      a{ min-height:32px; }
+      .wrap{ max-width:980px; margin:0 auto; padding:20px 16px 56px; }
+
+      /* ---------- Header ---------- */
+      .masthead{ padding:18px 2px 6px; }
+      .masthead h1{
+        font-family:"Fraunces", Georgia, serif; font-weight:900;
+        font-size:clamp(2rem, 6vw, 3.1rem); line-height:1.05; margin:0 0 10px;
+        letter-spacing:-.01em;
+      }
+      .masthead p{ margin:0; color:var(--ink-soft); font-size:1.13rem; max-width:38em; }
+      .promise{
+        margin-top:18px; background:var(--accent-soft); border:1px solid var(--line);
+        border-radius:var(--radius); padding:16px 18px; display:flex; gap:14px; align-items:flex-start;
+      }
+      .promise .dot{ flex:0 0 auto; width:14px; height:14px; border-radius:50%; background:var(--accent); margin-top:8px; }
+      .promise p{ margin:0; font-size:1.05rem; }
+      .promise strong{ color:var(--ink); }
+
+      /* ---------- Home grid ---------- */
+      .grid{
+        display:grid; grid-template-columns:1fr; gap:14px; margin-top:22px;
+      }
+      @media (min-width:640px){ .grid{ grid-template-columns:1fr 1fr; } }
+      .tile{
+        text-align:left; width:100%; background:var(--surface); color:var(--ink);
+        border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow);
+        padding:18px; display:flex; gap:16px; align-items:flex-start; min-height:104px;
+      }
+      .tile:active{ transform:scale(.99); }
+      .tile .num{
+        flex:0 0 auto; width:52px; height:52px; border-radius:14px;
+        background:var(--accent); color:var(--accent-ink);
+        display:flex; align-items:center; justify-content:center;
+        font-weight:700; font-size:1.45rem;
+      }
+      .tile:nth-child(even) .num{ background:var(--gold); color:#fff; }
+      @media (prefers-color-scheme: dark){ .tile:nth-child(even) .num{ color:#171106; } }
+      .tile h2{ margin:0 0 4px; font-size:1.28rem; line-height:1.2; }
+      .tile p{ margin:0; color:var(--ink-soft); font-size:1rem; line-height:1.4; }
+      .tile .go{ display:block; margin-top:8px; font-weight:700; color:var(--accent); font-size:1rem; }
+
+      .send-note{
+        margin-top:26px; background:var(--surface); border:1px solid var(--line);
+        border-radius:var(--radius); padding:18px;
+      }
+      .send-note h2{ margin:0 0 8px; font-size:1.25rem; }
+      .send-note p{ margin:0 0 8px; color:var(--ink-soft); }
+      .send-note p:last-child{ margin-bottom:0; }
+      .send-note code{
+        background:var(--surface-2); border:1px solid var(--line); border-radius:8px;
+        padding:1px 8px; font-size:.95em; white-space:nowrap;
+      }
+
+      /* ---------- Game shell ---------- */
+      .hidden{ display:none !important; }
+      .backbtn{
+        background:var(--surface); color:var(--ink); border:1px solid var(--line);
+        border-radius:999px; padding:10px 20px; font-weight:700; box-shadow:var(--shadow);
+      }
+      .game-head{ margin:18px 0 6px; }
+      .game-head .kicker{ color:var(--accent); font-weight:700; font-size:1rem; margin:0 0 2px; }
+      .game-head h2{
+        font-family:"Fraunces", Georgia, serif; font-weight:900;
+        font-size:clamp(1.8rem, 5vw, 2.5rem); margin:0 0 8px; line-height:1.1;
+      }
+      .game-head .how{ color:var(--ink-soft); font-size:1.12rem; margin:0; max-width:36em; }
+      .panel{
+        background:var(--surface); border:1px solid var(--line); border-radius:var(--radius);
+        box-shadow:var(--shadow); padding:20px 16px 24px; margin-top:18px;
+      }
+      .feedback{
+        min-height:3.2em; display:flex; align-items:center; justify-content:center; text-align:center;
+        font-size:1.22rem; font-weight:700; padding:10px 14px; border-radius:14px;
+        background:var(--surface-2); margin-bottom:18px;
+      }
+      .feedback.good{ background:var(--good-soft); color:var(--good); }
+      .feedback.soft{ background:var(--warn-soft); }
+      .controls{ display:flex; flex-wrap:wrap; gap:12px; justify-content:center; margin-top:20px; }
+      .btn{
+        border-radius:999px; border:1px solid var(--line); background:var(--surface);
+        color:var(--ink); padding:12px 26px; font-weight:700; font-size:1.08rem; min-height:56px;
+      }
+      .btn.primary{ background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
+      .btn:disabled{ opacity:.45; cursor:default; }
+      .board{ display:flex; flex-direction:column; align-items:center; gap:14px; }
+      .round-tag{ font-weight:700; color:var(--ink-soft); font-size:1.05rem; }
+
+      /* Path / pattern grids */
+      .cells{ display:grid; gap:12px; }
+      .cells.c3{ grid-template-columns:repeat(3, 92px); }
+      .cells.c2{ grid-template-columns:repeat(2, 110px); }
+      @media (max-width:380px){ .cells.c3{ grid-template-columns:repeat(3, 82px); } .cells.c2{ grid-template-columns:repeat(2, 96px); } }
+      .cell{
+        width:100%; aspect-ratio:1; border-radius:16px; border:2px solid var(--line);
+        background:var(--surface-2); color:var(--ink); font-size:2rem; font-weight:700;
+        display:flex; align-items:center; justify-content:center; padding:0; min-height:64px;
+        transition:background .15s ease, transform .15s ease;
+      }
+      .cell.lit{ background:var(--gold); border-color:var(--gold); color:#fff; transform:scale(1.05); }
+      .cell.right{ background:var(--good); border-color:var(--good); color:#fff; }
+      .cell.filled{ background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
+      .cell:disabled{ cursor:default; }
+
+      /* Match cards */
+      .cards{ display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; width:100%; max-width:430px; }
+      @media (min-width:640px){ .cards{ grid-template-columns:repeat(4, 1fr); max-width:520px; } }
+      .card{
+        aspect-ratio:1; border-radius:16px; border:2px solid var(--line); padding:0;
+        background:var(--accent); color:var(--accent-ink); font-size:2.3rem;
+        display:flex; align-items:center; justify-content:center; min-height:72px;
+      }
+      .card .face{ display:none; }
+      .card .back{ font-size:1.6rem; font-weight:700; opacity:.85; }
+      .card.open{ background:var(--surface); border-color:var(--accent); }
+      .card.open .face{ display:block; }
+      .card.open .back{ display:none; }
+      .card.done{ background:var(--good-soft); border-color:var(--good); }
+      .card.done .face{ display:block; }
+      .card.done .back{ display:none; }
+
+      /* Color repeat */
+      .colorgrid{ display:grid; grid-template-columns:repeat(2, 128px); gap:14px; }
+      @media (max-width:380px){ .colorgrid{ grid-template-columns:repeat(2, 112px); } }
+      .colorbtn{
+        aspect-ratio:1; border-radius:20px; border:3px solid rgba(0,0,0,.18); padding:0; min-height:96px;
+        opacity:.55; transition:opacity .12s ease, transform .12s ease;
+      }
+      .colorbtn.lit{ opacity:1; transform:scale(1.06); }
+      .colorbtn:active{ opacity:1; }
+      .cb-red{ background:var(--red); } .cb-blue{ background:var(--blue); }
+      .cb-green{ background:var(--green); } .cb-yellow{ background:var(--yellow); }
+
+      /* Word / object chips */
+      .showrow{ display:flex; flex-wrap:wrap; gap:12px; justify-content:center; }
+      .bigword{
+        background:var(--gold-soft); border:1px solid var(--line); border-radius:14px;
+        padding:16px 22px; font-size:1.5rem; font-weight:700; letter-spacing:.04em;
+      }
+      .bigitem{
+        background:var(--surface-2); border:1px solid var(--line); border-radius:14px;
+        padding:12px 14px; font-size:2.4rem; line-height:1.15; text-align:center; min-width:86px;
+      }
+      .bigitem small{ display:block; font-size:.92rem; font-weight:700; color:var(--ink-soft); margin-top:4px; }
+      .choices{ display:flex; flex-wrap:wrap; gap:12px; justify-content:center; max-width:560px; }
+      .choice{
+        border-radius:14px; border:2px solid var(--line); background:var(--surface);
+        color:var(--ink); padding:12px 20px; font-weight:700; font-size:1.15rem; min-height:60px;
+      }
+      .choice.picked{ background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
+      .choice.right{ background:var(--good); border-color:var(--good); color:#fff; }
+      .choice.missed{ background:var(--warn-soft); }
+      .choice.big{ font-size:2.1rem; padding:10px 18px; line-height:1.2; }
+      .choice.big small{ display:block; font-size:.9rem; }
+      .shape-display{ font-size:5.2rem; line-height:1.2; text-align:center; padding:10px 0 4px; }
+      .shape-display small{ display:block; font-size:1.1rem; font-weight:700; color:var(--ink-soft); }
+
+      .toast{
+        position:fixed; left:50%; bottom:calc(22px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        transform:translateX(-50%) translateY(20px); opacity:0; pointer-events:none;
+        background:var(--ink); color:var(--bg); padding:12px 22px; border-radius:999px;
+        font-weight:700; transition:opacity .2s ease, transform .2s ease; z-index:50; max-width:92vw; text-align:center;
+      }
+      .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+      footer{ margin-top:34px; color:var(--ink-soft); font-size:1rem; text-align:center; }
+
+      /* ---------- Charm (480×480) ---------- */
+      html[data-hatch-target="charm"] body{ background:#000; color-scheme:dark only; }
+      html[data-hatch-target="charm"] .wrap{ padding:0; max-width:none; }
+      .charm-frame{ display:none; }
+      html[data-hatch-target="charm"] .charm-frame{
+        display:flex; flex-direction:column; align-items:center; justify-content:flex-start;
+        position:fixed; left:50%; top:50%; width:480px; height:480px; overflow:hidden;
+        background:#101714; color:#eef5f1; touch-action:manipulation; user-select:none; -webkit-user-select:none;
+        padding:78px 52px 30px; text-align:center;
+      }
+      html[data-hatch-target="charm"] .app-view{ display:none !important; }
+      .charm-frame h2{ font-family:"Fraunces", Georgia, serif; font-size:27px; margin:0 0 4px; }
+      .charm-frame .c-feedback{ font-size:18px; font-weight:700; min-height:50px; display:flex; align-items:center; justify-content:center; }
+      .charm-frame .cells{ gap:9px; }
+      .charm-frame .cells.c3{ grid-template-columns:repeat(3, 84px); }
+      .charm-frame .cell{ background:#232f2a; border-color:#33463d; color:#eef5f1; min-height:84px; border-radius:14px; }
+      .charm-frame .cell.lit{ background:#e0aa3e; color:#171106; }
+      .charm-frame .cell.right{ background:#4cc38a; color:#0a1512; }
+      .charm-frame .c-start{
+        margin-top:12px; min-height:84px; min-width:230px; border-radius:20px; border:none;
+        background:#2fbf9f; color:#0a1512; font-size:24px; font-weight:700; padding:12px 30px;
+      }
+      /* One thing on screen at a time, so everything stays inside the square:
+         idle shows title + Start; playing shows feedback + grid only. */
+      .charm-frame.playing h2, .charm-frame.playing .c-start{ display:none; }
+      .charm-frame:not(.playing) .cells{ display:none; }
+      @media (prefers-reduced-motion: reduce){
+        *{ transition:none !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- ======================= APP VIEW ======================= -->
+    <div class="app-view">
+      <div class="wrap">
+
+        <!-- HOME -->
+        <section id="view-home">
+          <header class="masthead">
+            <h1>Memory Games for Art</h1>
+            <p>Ten short games that practice remembering — paths, pictures, words, and numbers. Pick any one. Play it as many times as you like.</p>
+          </header>
+          <div class="promise">
+            <span class="dot" aria-hidden="true"></span>
+            <p><strong>Take your time.</strong> There is no clock, no score to beat, and no way to lose. Every game can be watched or shown again — just tap <strong>Show Me Again</strong>. Getting one wrong only means we look once more, together.</p>
+          </div>
+
+          <div class="grid" id="gameGrid" role="list"></div>
+
+          <div class="send-note">
+            <h2>Sending one game to somebody</h2>
+            <p>Share this page the usual way, and the person who opens it taps the game they want. To point someone straight at one game, add its short name to the end of the link — for example <code>#/path-memory</code> opens Path Memory, and <code>#/card-match</code> opens Card Match. Each game below shows its own short name.</p>
+            <p>On an iPad or iPhone, the person can also open the link in Safari, tap the Share button, and choose <strong>Add to Home Screen</strong>. That puts a shortcut icon on their screen — tapping it opens the games as a web page in Safari, and it may ask them to sign in to Muse first. It is a handy shortcut, not an installed app.</p>
+          </div>
+
+          <footer>Made for Art — one game at a time, at your own pace.</footer>
+        </section>
+
+        <!-- GAME SHELL -->
+        <section id="view-game" class="hidden">
+          <button class="backbtn" id="backBtn" type="button">← All Games</button>
+          <div class="game-head">
+            <p class="kicker" id="gameKicker"></p>
+            <h2 id="gameTitle"></h2>
+            <p class="how" id="gameHow"></p>
+          </div>
+          <div class="panel">
+            <div class="feedback" id="feedback" aria-live="polite">Tap Start when you are ready.</div>
+            <div class="board" id="board"></div>
+            <div class="controls" id="controls"></div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- ======================= CHARM VIEW ======================= -->
+    <div class="charm-frame" id="charmFrame" aria-hidden="true">
+      <h2>Path Memory</h2>
+      <div class="c-feedback" id="charmFeedback">Tap Start, watch the path, then tap it back.</div>
+      <div class="cells c3" id="charmCells"></div>
+      <button class="c-start" id="charmStart" type="button">Start</button>
+    </div>
+
+    <div class="toast" id="toast" role="status"></div>
+
+    <script>
+      "use strict";
+      /* ================= Helpers ================= */
+      const $ = (s, r) => (r || document).querySelector(s);
+      const sleep = ms => new Promise(r => setTimeout(r, ms));
+      function shuffle(a){ a = a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+      function pick(a, n){ return shuffle(a).slice(0, n); }
+      const PRAISE = ["Well done!", "You remembered it!", "That's right — nicely done.", "Great memory work!", "Exactly right. Well played."];
+      const praise = () => PRAISE[Math.floor(Math.random()*PRAISE.length)];
+
+      let toastTimer = null;
+      function toast(msg){
+        const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+        clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove("show"), 2600);
+      }
+
+      /* Gentle tones for the colour game. Audio starts only after a tap. */
+      let audioCtx = null, masterGain = null;
+      function tone(freq, dur){
+        try{
+          if(!audioCtx){
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            masterGain = audioCtx.createGain(); masterGain.gain.value = 0.45; masterGain.connect(audioCtx.destination);
+          }
+          if(audioCtx.state === "suspended") audioCtx.resume();
+          const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.type = "sine"; o.frequency.value = freq;
+          g.gain.setValueAtTime(0.9, audioCtx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+          o.connect(g); g.connect(masterGain); o.start(); o.stop(audioCtx.currentTime + dur);
+        }catch(e){ /* sound is a bonus, never required */ }
+      }
+
+      /* ================= Shared game shell ================= */
+      const homeView = $("#view-home"), gameView = $("#view-game");
+      const boardEl = $("#board"), controlsEl = $("#controls"), feedbackEl = $("#feedback");
+      let cleanup = null; // each game returns a cleanup fn; called when leaving
+
+      function setFeedback(msg, kind){
+        feedbackEl.textContent = msg;
+        feedbackEl.className = "feedback" + (kind ? " " + kind : "");
+      }
+      function setControls(buttons){
+        controlsEl.innerHTML = "";
+        buttons.forEach(b => {
+          const btn = document.createElement("button");
+          btn.type = "button"; btn.className = "btn" + (b.primary ? " primary" : "");
+          btn.textContent = b.label; btn.id = b.id || "";
+          if(b.disabled) btn.disabled = true;
+          btn.addEventListener("click", b.onClick);
+          controlsEl.appendChild(btn);
+        });
+      }
+      function controlBtn(id){ return controlsEl.querySelector("#" + id); }
+
+      function openGame(id){
+        const g = GAMES.find(x => x.id === id);
+        if(!g) return;
+        if(cleanup){ try{ cleanup(); }catch(e){} cleanup = null; }
+        homeView.classList.add("hidden"); gameView.classList.remove("hidden");
+        $("#gameKicker").textContent = "Game " + g.num + " of 10  ·  link name: #/" + g.id;
+        $("#gameTitle").textContent = g.title;
+        $("#gameHow").textContent = g.how;
+        boardEl.innerHTML = ""; controlsEl.innerHTML = "";
+        setFeedback("Tap Start when you are ready.");
+        cleanup = g.init() || null;
+        window.scrollTo(0, 0);
+        if(location.hash !== "#/" + id){ history.replaceState(null, "", "#/" + id); }
+      }
+      function goHome(){
+        if(cleanup){ try{ cleanup(); }catch(e){} cleanup = null; }
+        gameView.classList.add("hidden"); homeView.classList.remove("hidden");
+        window.scrollTo(0, 0);
+        if(location.hash){ history.replaceState(null, "", location.pathname + location.search); }
+      }
+      $("#backBtn").addEventListener("click", goHome);
+
+      /* ================= Game 1: Path Memory ================= */
+      function gamePath(){
+        let seq = [], step = 0, level = 3, playing = false, dead = false;
+        boardEl.innerHTML = '<div class="round-tag" id="pRound"></div><div class="cells c3" id="pCells"></div>';
+        const cellsEl = $("#pCells", boardEl), roundEl = $("#pRound", boardEl);
+        const cells = [];
+        for(let i=0;i<9;i++){
+          const c = document.createElement("button");
+          c.type = "button"; c.className = "cell"; c.disabled = true; c.setAttribute("aria-label", "Square " + (i+1));
+          c.addEventListener("click", () => tap(i));
+          cellsEl.appendChild(c); cells.push(c);
+        }
+        function newRound(){
+          seq = []; let last = -1;
+          for(let i=0;i<level;i++){ let n; do{ n = Math.floor(Math.random()*9); }while(n === last); seq.push(n); last = n; }
+          step = 0; roundEl.textContent = "Path of " + level + " squares";
+          showSeq();
+        }
+        async function showSeq(){
+          playing = true; cells.forEach(c => c.disabled = true);
+          setControls([{ label:"Please wait…", disabled:true }]);
+          setFeedback("Watch the squares light up, one by one.");
+          await sleep(700); if(dead) return;
+          for(const n of seq){
+            if(dead) return;
+            cells[n].classList.add("lit"); await sleep(850); if(dead) return;
+            cells[n].classList.remove("lit"); await sleep(300); if(dead) return;
+          }
+          playing = false; cells.forEach(c => c.disabled = false);
+          setFeedback("Now tap the same squares, in the same order.");
+          setControls([{ label:"Show Me Again", onClick: showSeq }]);
+        }
+        function tap(i){
+          if(playing || dead) return;
+          if(i === seq[step]){
+            cells[i].classList.add("right");
+            setTimeout(()=>cells[i].classList.remove("right"), 450);
+            step++;
+            if(step === seq.length){
+              cells.forEach(c => c.disabled = true);
+              if(level < 6){ level++; setFeedback(praise() + " Next path has " + level + " squares.", "good"); }
+              else setFeedback(praise() + " That was the longest path — wonderful!", "good");
+              setControls([{ label:"Next Path", primary:true, onClick:newRound }, { label:"Watch That Path Again", onClick:showSeq }]);
+            } else {
+              setFeedback("Good — " + step + " of " + seq.length + ". Keep going.");
+            }
+          } else {
+            setFeedback("Not quite — no harm done. Let's watch the path once more.", "soft");
+            showSeq();
+          }
+        }
+        setControls([{ label:"Start", primary:true, onClick:newRound }]);
+        return () => { dead = true; };
+      }
+
+      /* ================= Game 2: Card Match ================= */
+      const MATCH_ITEMS = [
+        { e:"🍎", n:"Apple" }, { e:"🐶", n:"Dog" }, { e:"🌻", n:"Flower" },
+        { e:"🚗", n:"Car" }, { e:"⭐", n:"Star" }, { e:"🎵", n:"Music" },
+        { e:"🐟", n:"Fish" }, { e:"🍌", n:"Banana" }
+      ];
+      function gameMatch(){
+        let first = null, lock = false, found = 0, total = 6, dead = false;
+        function start(){
+          found = 0; first = null; lock = false;
+          const chosen = pick(MATCH_ITEMS, total);
+          const deck = shuffle(chosen.concat(chosen));
+          boardEl.innerHTML = '<div class="round-tag" id="mTag"></div><div class="cards" id="mCards"></div>';
+          const tag = $("#mTag", boardEl), wrap = $("#mCards", boardEl);
+          tag.textContent = "Pairs found: 0 of " + total;
+          deck.forEach(item => {
+            const card = document.createElement("button");
+            card.type = "button"; card.className = "card";
+            card.setAttribute("aria-label", "Face-down card");
+            card.innerHTML = '<span class="back">?</span><span class="face">' + item.e + "</span>";
+            card.addEventListener("click", () => flip(card, item, tag));
+            wrap.appendChild(card);
+          });
+          setFeedback("Tap a card to turn it over. Find the card that matches it.");
+          setControls([{ label:"Start Over", onClick:start }]);
+        }
+        function flip(card, item, tag){
+          if(dead || lock || card.classList.contains("open") || card.classList.contains("done")) return;
+          card.classList.add("open"); card.setAttribute("aria-label", item.n);
+          if(!first){ first = { card, item }; return; }
+          if(first.item.n === item.n){
+            first.card.classList.remove("open"); first.card.classList.add("done");
+            card.classList.remove("open"); card.classList.add("done");
+            first = null; found++;
+            tag.textContent = "Pairs found: " + found + " of " + total;
+            if(found === total){
+              setFeedback(praise() + " You found every pair!", "good");
+              setControls([{ label:"Play Again", primary:true, onClick:start }]);
+            } else setFeedback("A match! " + item.n + ". Well remembered.", "good");
+          } else {
+            lock = true;
+            const a = first.card; first = null;
+            setFeedback("Those two are different. Take a moment to look, then they turn back.");
+            setTimeout(() => { if(dead) return; a.classList.remove("open"); card.classList.remove("open"); lock = false; }, 1400);
+          }
+        }
+        setControls([{ label:"Start", primary:true, onClick:start }]);
+        boardEl.innerHTML = '<p class="round-tag">Six pairs of pictures are hiding under the cards.</p>';
+        return () => { dead = true; };
+      }
+
+      /* ================= Game 3: Colour Repeat ================= */
+      const COLOURS = [
+        { cls:"cb-red", name:"Red", freq:262 }, { cls:"cb-blue", name:"Blue", freq:330 },
+        { cls:"cb-green", name:"Green", freq:392 }, { cls:"cb-yellow", name:"Yellow", freq:494 }
+      ];
+      function gameColours(){
+        let seq = [], step = 0, playing = false, dead = false;
+        boardEl.innerHTML = '<div class="round-tag" id="cRound"></div><div class="colorgrid" id="cGrid"></div>';
+        const grid = $("#cGrid", boardEl), roundEl = $("#cRound", boardEl);
+        const btns = COLOURS.map((c, i) => {
+          const b = document.createElement("button");
+          b.type = "button"; b.className = "colorbtn " + c.cls; b.disabled = true;
+          b.setAttribute("aria-label", c.name);
+          b.addEventListener("click", () => tap(i));
+          grid.appendChild(b); return b;
+        });
+        async function flash(i, ms){
+          btns[i].classList.add("lit"); tone(COLOURS[i].freq, ms/1000);
+          await sleep(ms); btns[i].classList.remove("lit"); await sleep(220);
+        }
+        async function showSeq(){
+          playing = true; btns.forEach(b => b.disabled = true);
+          setControls([{ label:"Please wait…", disabled:true }]);
+          setFeedback("Watch and listen. The colours will light up one at a time.");
+          await sleep(700);
+          for(const n of seq){ if(dead) return; await flash(n, 620); }
+          if(dead) return;
+          playing = false; step = 0; btns.forEach(b => b.disabled = false);
+          setFeedback("Now tap the colours back, in the same order.");
+          setControls([{ label:"Show Me Again", onClick:showSeq }]);
+        }
+        function newRound(){
+          const len = Math.min(2 + roundNum, 6);
+          seq = Array.from({ length: len }, () => Math.floor(Math.random()*4));
+          roundEl.textContent = "Round " + roundNum + " — " + len + " colours";
+          showSeq();
+        }
+        let roundNum = 1;
+        function start(){ roundNum = 1; seq = []; newRound(); }
+        function next(){ roundNum++; newRound(); }
+        function tap(i){
+          if(playing || dead) return;
+          flash(i, 300);
+          if(i === seq[step]){
+            step++;
+            if(step === seq.length){
+              btns.forEach(b => b.disabled = true);
+              setFeedback(praise() + (roundNum >= 4 ? " Four rounds — that's strong remembering!" : " Ready for the next round?"), "good");
+              setControls([{ label:"Next Round", primary:true, onClick:next }, { label:"Start Over", onClick:start }]);
+            } else setFeedback("Good — " + step + " of " + seq.length + ".");
+          } else {
+            setFeedback("Not quite. Let's watch the colours once more.", "soft");
+            showSeq();
+          }
+        }
+        setControls([{ label:"Start", primary:true, onClick:start }]);
+        return () => { dead = true; };
+      }
+
+      /* ================= Game 4: Word Remember ================= */
+      const WORD_SETS = [
+        ["APPLE","CHAIR","RIVER"], ["DOG","SUN","BOOK"], ["TRAIN","CAKE","MOON"],
+        ["FISH","TREE","SONG"], ["HORSE","BREAD","LAKE"], ["KEY","BELL","GARDEN"],
+        ["SHIP","CLOCK","APPLE"], ["RAIN","TABLE","BIRD"]
+      ];
+      const WORD_EXTRA = ["STONE","CUP","ROAD","STAR","MILK","DOOR","CLOUD","HAND","EGG","BOAT"];
+      function gameWords(){
+        let target = [], picked = new Set(), dead = false;
+        function start(){
+          target = pick(WORD_SETS, 1)[0];
+          picked = new Set();
+          boardEl.innerHTML = '<div class="showrow" id="wShow"></div>';
+          const row = $("#wShow", boardEl);
+          target.forEach(w => { const d = document.createElement("div"); d.className = "bigword"; d.textContent = w; row.appendChild(d); });
+          setFeedback("Read these three words. Take your time and say them out loud.");
+          setControls([{ label:"I've Got Them — Hide the Words", primary:true, onClick:ask }]);
+        }
+        function ask(){
+          const choices = shuffle(target.concat(pick(WORD_EXTRA.filter(w => !target.includes(w)), 3)));
+          boardEl.innerHTML = '<div class="choices" id="wChoices"></div>';
+          const wrap = $("#wChoices", boardEl);
+          choices.forEach(w => {
+            const b = document.createElement("button");
+            b.type = "button"; b.className = "choice"; b.textContent = w;
+            b.addEventListener("click", () => {
+              if(picked.has(w)){ picked.delete(w); b.classList.remove("picked"); }
+              else if(picked.size < 3){ picked.add(w); b.classList.add("picked"); }
+              const chk = controlBtn("wCheck"); if(chk) chk.disabled = picked.size !== 3;
+              setFeedback(picked.size === 3 ? "That's three. Tap Check when you're ready." : "Pick the three words you saw. Picked: " + picked.size + " of 3.");
+            });
+            wrap.appendChild(b);
+          });
+          setFeedback("Which three words were on the screen? Tap them.");
+          setControls([
+            { label:"Check", id:"wCheck", primary:true, disabled:true, onClick:check },
+            { label:"Peek at the Words", onClick:start }
+          ]);
+        }
+        function check(){
+          const right = target.filter(w => picked.has(w)).length;
+          if(right === 3){
+            setFeedback(praise() + " All three words: " + target.join(", ") + ".", "good");
+            setControls([{ label:"New Words", primary:true, onClick:start }]);
+          } else {
+            setFeedback("You found " + right + " of the 3 words. The words were " + target.join(", ") + " — let's try a fresh set.", "soft");
+            setControls([{ label:"Try New Words", primary:true, onClick:start }, { label:"See Those Words Again", onClick:start }]);
+          }
+        }
+        boardEl.innerHTML = '<p class="round-tag">Three words will appear. Remember them, then pick them out of six.</p>';
+        setControls([{ label:"Start", primary:true, onClick:start }]);
+        return () => { dead = true; };
+      }
+
+      /* ================= Game 5: Number Places ================= */
+      function gameNumbers(){
+        let placeOf = {}, step = 1, dead = false, accepting = false;
+        function start(){
+          const nums = shuffle([1,2,3,4]);
+          placeOf = {}; nums.forEach((n, i) => placeOf[i] = n);
+          step = 1; accepting = false;
+          boardEl.innerHTML = '<div class="round-tag">Find where each number sits.</div><div class="cells c2" id="nCells"></div>';
+          const wrap = $("#nCells", boardEl);
+          nums.forEach((n, i) => {
+            const c = document.createElement("button");
+            c.type = "button"; c.className = "cell"; c.textContent = n; c.disabled = true;
+            c.dataset.pos = i;
+            c.addEventListener("click", () => tap(c, i));
+            wrap.appendChild(c);
+          });
+          setFeedback("Look at where each number is: 1, 2, 3, 4.");
+          setControls([{ label:"I've Got Them — Hide the Numbers", primary:true, onClick:hide }]);
+        }
+        function hide(){
+          boardEl.querySelectorAll(".cell").forEach(c => { c.textContent = "•"; c.disabled = false; });
+          accepting = true;
+          setFeedback("Now tap the square where number 1 was.");
+          setControls([{ label:"Show the Numbers Again", onClick:start }]);
+        }
+        function tap(c, i){
+          if(!accepting || dead) return;
+          if(placeOf[i] === step){
+            c.textContent = step; c.classList.add("right"); c.disabled = true;
+            step++;
+            if(step > 4){
+              accepting = false;
+              setFeedback(praise() + " You found all four places!", "good");
+              setControls([{ label:"Play Again", primary:true, onClick:start }]);
+            } else setFeedback("Right! Now where was number " + step + "?");
+          } else {
+            setFeedback("That square held a different number. Think about number " + step + " — or peek and try again.", "soft");
+          }
+        }
+        boardEl.innerHTML = '<p class="round-tag">Four numbers in four squares. Remember which square holds which number.</p>';
+        setControls([{ label:"Start", primary:true, onClick:start }]);
+        return () => { dead = true; };
+      }
+
+      /* ================= Game 6: What's Missing? ================= */
+      const OBJECTS = [
+        { e:"🍎", n:"Apple" }, { e:"🔑", n:"Key" }, { e:"✂️", n:"Scissors" }, { e:"🍌", n:"Banana" },
+        { e:"⌚", n:"Watch" }, { e:"🌂", n:"Umbrella" }, { e:"📖", n:"Book" }, { e:"🥄", n:"Spoon" },
+        { e:"🎩", n:"Hat" }, { e:"🚗", n:"Car" }, { e:"🐈", n:"Cat" }, { e:"⚽", n:"Ball" }
+      ];
+      function itemDiv(o){
+        const d = document.createElement("div"); d.className = "bigitem";
+        d.innerHTML = o.e + "<small>" + o.n + "</small>"; return d;
+      }
+      function choiceBtn(o, fn){
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "choice big";
+        b.innerHTML = o.e + "<small>" + o.n + "</small>";
+        b.addEventListener("click", () => fn(b, o)); return b;
+      }
+      function gameMissing(){
+        let shown = [], missing = null, dead = false;
+        function start(){
+          shown = pick(OBJECTS, 5); missing = null;
+          boardEl.innerHTML = '<div class="showrow" id="xRow"></div>';
+          const row = $("#xRow", boardEl);
+          shown.forEach(o => row.appendChild(itemDiv(o)));
+          setFeedback("Look at these five things. Say their names out loud.");
+          setControls([{ label:"I've Got Them — Take One Away", primary:true, onClick:take }]);
+        }
+        function take(){
+          missing = shown[Math.floor(Math.random()*shown.length)];
+          const rest = shuffle(shown.filter(o => o !== missing));
+          boardEl.innerHTML = '<div class="showrow" id="xRow"></div><div class="choices" id="xChoices" style="margin-top:8px"></div>';
+          const row = $("#xRow", boardEl), ch = $("#xChoices", boardEl);
+          rest.forEach(o => row.appendChild(itemDiv(o)));
+          shuffle(shown).forEach(o => ch.appendChild(choiceBtn(o, (b, pickObj) => answer(b, pickObj))));
+          setFeedback("One thing is gone. Which one is missing? Tap it below.");
+          setControls([{ label:"Start Over", onClick:start }]);
+        }
+        function answer(b, o){
+          if(dead || !missing) return;
+          if(o === missing){
+            b.classList.add("right");
+            setFeedback(praise() + " The " + missing.n + " was missing.", "good");
+            setControls([{ label:"Play Again", primary:true, onClick:start }]);
+            missing = null;
+          } else {
+            b.classList.add("missed"); b.disabled = true;
+            setFeedback("The " + o.n + " is still there — look, it's in the row. Try another.", "soft");
+          }
+        }
+        boardEl.innerHTML = '<p class="round-tag">Five things appear. One will be taken away. Can you tell which?</p>';
+        setControls([{ label:"Start", primary:true, onClick:start }]);
+        return () => { dead = true; };
+      }
+
+      /* ================= Game 7: Pattern Copy ================= */
+      function gamePattern(){
+        let target = new Set(), mine = new Set(), phase = "show", dead = false;
+        function start(){
+          target = new Set(pick([0,1,2,3,4,5,6,7,8], 4)); mine = new Set(); phase = "show";
+          draw(true);
+          setFeedback("Look at the four blue squares. Remember where they are.");
+          setControls([{ label:"I've Got It — Clear the Board", primary:true, onClick:clear }]);
+        }
+        function draw(showTarget){
+          boardEl.innerHTML = '<div class="cells c3" id="ptCells"></div>';
+          const wrap = $("#ptCells", boardEl);
+          for(let i=0;i<9;i++){
+            const c = document.createElement("button");
+            c.type = "button"; c.className = "cell" + ((showTarget ? target.has(i) : mine.has(i)) ? " filled" : "");
+            c.disabled = showTarget; c.setAttribute("aria-label", "Square " + (i+1));
+            if(!showTarget) c.addEventListener("click", () => {
+              if(mine.has(i)){ mine.delete(i); c.classList.remove("filled"); }
+              else if(mine.size < 4){ mine.add(i); c.classList.add("filled"); }
+              const chk = controlBtn("ptCheck"); if(chk) chk.disabled = mine.size !== 4;
+            });
+            wrap.appendChild(c);
+          }
+        }
+        function clear(){
+          phase = "copy"; draw(false);
+          setFeedback("Now tap four squares to make the same pattern.");
+          setControls([
+            { label:"Check My Pattern", id:"ptCheck", primary:true, disabled:true, onClick:check },
+            { label:"Peek at the Pattern", onClick:peek }
+          ]);
+        }
+        function peek(){
+          draw(true);
+          setFeedback("Here it is again. Take a good look.");
+          setControls([{ label:"Back to My Pattern", primary:true, onClick:() => { draw(false);
+            setControls([
+              { label:"Check My Pattern", id:"ptCheck", primary:true, disabled: mine.size !== 4, onClick:check },
+              { label:"Peek at the Pattern", onClick:peek }
+            ]);
+          } }]);
+        }
+        function check(){
+          const same = target.size === mine.size && [...target].every(i => mine.has(i));
+          if(same){
+            setFeedback(praise() + " Your pattern matches exactly!", "good");
+            setControls([{ label:"New Pattern", primary:true, onClick:start }]);
+          } else {
+            const right = [...mine].filter(i => target.has(i)).length;
+            setFeedback("Close — " + right + " of your 4 squares are in the right places. Peek at the pattern and adjust yours.", "soft");
+          }
+        }
+        boardEl.innerHTML = '<p class="round-tag">A pattern of four squares appears. Then you copy it from memory.</p>';
+        setControls([{ label:"Start", primary:true, onClick:start }]);
+        return () => { dead = true; };
+      }
+
+      /* ================= Game 8: Shape & Colour ================= */
+      const SHAPES = [
+        { sym:"●", color:"#c0392b", label:"Red Circle" }, { sym:"■", color:"#2563eb", label:"Blue Square" },
+        { sym:"▲", color:"#1e9e57", label:"Green Triangle" }, { sym:"★", color:"#e3a008", label:"Yellow Star" },
+        { sym:"♥", color:"#8e44ad", label:"Purple Heart" }, { sym:"◆", color:"#e67e22", label:"Orange Diamond" }
+      ];
+      function shapeHTML(s, size){
+        return '<span style="color:' + s.color + (size ? ";font-size:" + size : "") + '">' + s.sym + '</span><small>' + s.label + "</small>";
+      }
+      function gameShape(){
+        let target = null, dead = false;
+        function start(){
+          target = SHAPES[Math.floor(Math.random()*SHAPES.length)];
+          boardEl.innerHTML = '<div class="shape-display">' + shapeHTML(target) + "</div>";
+          setFeedback("Look at this shape. Remember its shape AND its colour.");
+          setControls([{ label:"I've Got It — Hide It", primary:true, onClick:ask }]);
+        }
+        function ask(){
+          const opts = shuffle([target].concat(pick(SHAPES.filter(s => s !== target), 3)));
+          boardEl.innerHTML = '<div class="choices" id="sChoices"></div>';
+          const wrap = $("#sChoices", boardEl);
+          opts.forEach(s => {
+            const b = document.createElement("button");
+            b.type = "button"; b.className = "choice big"; b.innerHTML = shapeHTML(s);
+            b.addEventListener("click", () => {
+              if(dead) return;
+              if(s === target){
+                b.classList.add("right");
+                setFeedback(praise() + " It was the " + target.label + ".", "good");
+                setControls([{ label:"New Shape", primary:true, onClick:start }]);
+              } else {
+                b.classList.add("missed"); b.disabled = true;
+                setFeedback("That's the " + s.label + ". The one we want is a different one — try again.", "soft");
+              }
+            });
+            wrap.appendChild(b);
+          });
+          setFeedback("Which one did you see? Tap it.");
+          setControls([{ label:"See It Again", onClick:start }]);
+        }
+        boardEl.innerHTML = '<p class="round-tag">One shape appears. Remember it, then pick it out of four.</p>';
+        setControls([{ label:"Start", primary:true, onClick:start }]);
+        return () => { dead = true; };
+      }
+
+      /* ================= Game 9: Picture Order ================= */
+      const STORIES = [
+        [{ e:"🌱", n:"Seed" }, { e:"🌿", n:"Sprout" }, { e:"🌻", n:"Flower" }],
+        [{ e:"🌞", n:"Sun" }, { e:"🌧️", n:"Rain" }, { e:"🌈", n:"Rainbow" }],
+        [{ e:"🥚", n:"Egg" }, { e:"🐣", n:"Chick" }, { e:"🐔", n:"Hen" }],
+        [{ e:"🌅", n:"Morning" }, { e:"☀️", n:"Midday" }, { e:"🌙", n:"Night" }],
+        [{ e:"🐛", n:"Caterpillar" }, { e:"🛖", n:"Cocoon" }, { e:"🦋", n:"Butterfly" }]
+      ];
+      function gameOrder(){
+        let story = [], step = 0, dead = false, accepting = false;
+        function start(){
+          story = pick(STORIES, 1)[0]; step = 0; accepting = false;
+          boardEl.innerHTML = '<div class="showrow" id="oRow"></div>';
+          const row = $("#oRow", boardEl);
+          story.forEach((o, i) => {
+            const d = itemDiv(o);
+            const tag = document.createElement("small"); tag.textContent = "Step " + (i+1);
+            d.prepend(tag); row.appendChild(d);
+          });
+          setFeedback("These three pictures go in this order: " + story.map(o => o.n).join(", then ") + ".");
+          setControls([{ label:"I've Got It — Mix Them Up", primary:true, onClick:mix }]);
+        }
+        function mix(){
+          accepting = true; step = 0;
+          boardEl.innerHTML = '<div class="choices" id="oChoices"></div>';
+          const wrap = $("#oChoices", boardEl);
+          shuffle(story).forEach(o => {
+            const b = choiceBtn(o, (btn, obj) => tap(btn, obj));
+            wrap.appendChild(b);
+          });
+          setFeedback("Tap the pictures in the order you saw them. First: " + story[0].n + ".");
+          setControls([{ label:"See the Order Again", onClick:start }]);
+        }
+        function tap(b, o){
+          if(!accepting || dead || b.disabled) return;
+          if(o === story[step]){
+            b.classList.add("right"); b.disabled = true; step++;
+            if(step === story.length){
+              accepting = false;
+              setFeedback(praise() + " The order was " + story.map(x => x.n).join(" → ") + ".", "good");
+              setControls([{ label:"New Story", primary:true, onClick:start }]);
+            } else setFeedback("Right. Next comes the " + story[step].n + ".");
+          } else {
+            setFeedback("That one comes later. Right now we need the " + story[step].n + ".", "soft");
+          }
+        }
+        boardEl.innerHTML = '<p class="round-tag">Three pictures in a row tell a little story. Remember the order.</p>';
+        setControls([{ label:"Start", primary:true, onClick:start }]);
+        return () => { dead = true; };
+      }
+
+      /* ================= Game 10: What's New? ================= */
+      function gameNew(){
+        let base = [], added = null, dead = false, live = false;
+        function start(){
+          base = pick(OBJECTS, 4); added = null; live = false;
+          boardEl.innerHTML = '<div class="showrow" id="nwRow"></div>';
+          const row = $("#nwRow", boardEl);
+          base.forEach(o => row.appendChild(itemDiv(o)));
+          setFeedback("Look at these four things. Remember each one.");
+          setControls([{ label:"I've Got Them — Add One More", primary:true, onClick:addOne }]);
+        }
+        function addOne(){
+          const rest = OBJECTS.filter(o => !base.includes(o));
+          added = rest[Math.floor(Math.random()*rest.length)]; live = true;
+          const all = shuffle(base.concat([added]));
+          boardEl.innerHTML = '<div class="choices" id="nwChoices"></div>';
+          const wrap = $("#nwChoices", boardEl);
+          all.forEach(o => wrap.appendChild(choiceBtn(o, answer)));
+          setFeedback("A fifth thing has joined the group. Which one is new? Tap it.");
+          setControls([{ label:"Start Over", onClick:start }]);
+        }
+        function answer(b, o){
+          if(dead || !live) return;
+          if(o === added){
+            b.classList.add("right"); live = false;
+            setFeedback(praise() + " The " + added.n + " is the new one.", "good");
+            setControls([{ label:"Play Again", primary:true, onClick:start }]);
+          } else {
+            b.classList.add("missed"); b.disabled = true;
+            setFeedback("The " + o.n + " was there at the start. The new one is a different one.", "soft");
+          }
+        }
+        boardEl.innerHTML = '<p class="round-tag">Four things appear. Then a fifth joins them. Spot the new one.</p>';
+        setControls([{ label:"Start", primary:true, onClick:start }]);
+        return () => { dead = true; };
+      }
+
+      /* ================= Registry ================= */
+      const GAMES = [
+        { id:"path-memory", num:1, title:"Path Memory", how:"Squares on a grid light up one by one to make a short path. Watch, then tap the same squares in the same order.", desc:"Watch a path light up on the grid, then tap it back in order.", init:gamePath },
+        { id:"card-match", num:2, title:"Card Match", how:"Picture cards lie face down. Turn two over at a time and find all six matching pairs.", desc:"Turn cards over and find the six matching pairs.", init:gameMatch },
+        { id:"colour-repeat", num:3, title:"Colour Repeat", how:"Four big colours light up and play a tone, one at a time. Tap them back in the same order.", desc:"Watch the colours light up, then tap them back in order.", init:gameColours },
+        { id:"word-remember", num:4, title:"Word Remember", how:"Three words appear. Read them, say them out loud, then pick them out of a list of six.", desc:"Remember three words, then pick them out of six.", init:gameWords },
+        { id:"number-places", num:5, title:"Number Places", how:"The numbers 1 to 4 sit in four squares. Remember which square holds each number, then tap the squares in order after the numbers hide.", desc:"Remember where numbers 1–4 sit, then tap their squares.", init:gameNumbers },
+        { id:"whats-missing", num:6, title:"What's Missing?", how:"Five everyday things appear. One is taken away. Can you tell which one is gone?", desc:"Five things appear, one is taken away — which is gone?", init:gameMissing },
+        { id:"pattern-copy", num:7, title:"Pattern Copy", how:"Four squares light up in a pattern. Remember where they are, then tap the same four squares on the empty grid.", desc:"Remember a pattern of four squares, then copy it.", init:gamePattern },
+        { id:"shape-colour", num:8, title:"Shape & Colour", how:"One shape appears — remember both its shape and its colour. Then pick it out of four.", desc:"Remember a shape and its colour, then pick it from four.", init:gameShape },
+        { id:"picture-order", num:9, title:"Picture Order", how:"Three pictures tell a little story in order, like Seed, Sprout, Flower. Remember the order, then tap them back in that order.", desc:"Three pictures tell a story — tap them back in order.", init:gameOrder },
+        { id:"whats-new", num:10, title:"What's New?", how:"Four things appear. Then a fifth thing joins them. Spot which one is new.", desc:"Four things appear, a fifth joins — spot the new one.", init:gameNew }
+      ];
+
+      /* Build home tiles */
+      const grid = $("#gameGrid");
+      GAMES.forEach(g => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "tile"; b.setAttribute("role", "listitem");
+        b.innerHTML = '<span class="num">' + g.num + '</span><span><h2>' + g.title + "</h2><p>" + g.desc + '</p><span class="go">Play →</span><p style="margin-top:6px;font-size:.88rem">Link name: #/' + g.id + "</p></span>";
+        b.addEventListener("click", () => openGame(g.id));
+        grid.appendChild(b);
+      });
+
+      /* Deep link: #/game-id opens that game straight away */
+      function routeFromHash(){
+        const m = (location.hash || "").match(/^#\/([a-z-]+)$/);
+        if(m && GAMES.some(g => g.id === m[1])) openGame(m[1]);
+      }
+      window.addEventListener("hashchange", routeFromHash);
+      routeFromHash();
+
+      /* ================= Charm: Path Memory only, 480×480 ================= */
+      (function charm(){
+        if(document.documentElement.dataset.hatchTarget !== "charm") return;
+        const frame = $("#charmFrame");
+        function fit(){
+          const s = Math.min(window.innerWidth, window.innerHeight) / 480;
+          frame.style.transform = "translate(-50%, -50%) scale(" + s + ")";
+        }
+        fit(); window.addEventListener("resize", fit);
+        frame.addEventListener("contextmenu", e => e.preventDefault());
+        const cellsWrap = $("#charmCells"), fb = $("#charmFeedback"), startBtn = $("#charmStart");
+        const cells = [];
+        let seq = [], step = 0, level = 3, playing = false, mode = "new"; // mode: "new" = make a path, "again" = replay same path
+        for(let i=0;i<9;i++){
+          const c = document.createElement("button");
+          c.type = "button"; c.className = "cell"; c.disabled = true; c.setAttribute("aria-label", "Square " + (i+1));
+          c.addEventListener("click", () => {
+            if(playing) return;
+            try{ if(navigator.vibrate) navigator.vibrate(12); }catch(e){}
+            if(i === seq[step]){
+              c.classList.add("right"); setTimeout(()=>c.classList.remove("right"), 450); step++;
+              if(step === seq.length){
+                cells.forEach(x => x.disabled = true);
+                if(level < 6) level++;
+                mode = "new";
+                frame.classList.remove("playing");
+                fb.textContent = "Well done! Tap below for the next path.";
+                startBtn.textContent = "Next Path";
+              } else fb.textContent = "Good — " + step + " of " + seq.length + ".";
+            } else {
+              mode = "again";
+              cells.forEach(x => x.disabled = true);
+              frame.classList.remove("playing");
+              fb.textContent = "Not quite. Tap below to watch it again.";
+              startBtn.textContent = "Watch Again";
+            }
+          });
+          cellsWrap.appendChild(c); cells.push(c);
+        }
+        async function showSeq(){
+          step = 0; playing = true; cells.forEach(c => c.disabled = true);
+          frame.classList.add("playing");
+          fb.textContent = "Watch the path…";
+          await sleep(700);
+          for(const n of seq){ cells[n].classList.add("lit"); await sleep(850); cells[n].classList.remove("lit"); await sleep(300); }
+          playing = false; cells.forEach(c => c.disabled = false);
+          fb.textContent = "Now tap the path back.";
+        }
+        function play(){
+          if(mode === "new"){
+            seq = []; let last = -1;
+            for(let i=0;i<level;i++){ let n; do{ n = Math.floor(Math.random()*9); }while(n === last); seq.push(n); last = n; }
+          }
+          showSeq();
+        }
+        startBtn.addEventListener("click", play);
+      })();
+    </script>
+  </body>
+</html>

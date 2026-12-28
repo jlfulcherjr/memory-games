@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Number Recall</title>
+<script id="hatch-space-target">
+    (() => {
+      const params = new URLSearchParams(location.hash.slice(1));
+      const root = document.documentElement;
+      const target = params.get("hatch_target");
+      if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+      const widget = params.get("hatch_view") === "widget";
+      root.dataset.hatchView = widget ? "widget" : "app";
+      if (widget) {
+        root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+        root.dataset.hatchInstance = params.get("hatch_instance") || "";
+        const sizes = ["small", "medium", "large", "watch", "watch_round"];
+        root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+        const style = document.createElement("style");
+        style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+        document.head.prepend(style);
+      }
+    })();
+  </script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#edf1f6;
+    --card:#ffffff;
+    --ink:#17233b;
+    --muted:#5b6d86;
+    --line:#d9e2ee;
+    --accent:#0e7569;
+    --accent-ink:#ffffff;
+    --accent-soft:#e0f2ef;
+    --key:#f2f6fa;
+    --key-hover:#e6eef6;
+    --key-ink:#17233b;
+    --success:#177245;
+    --success-bg:#e6f4ea;
+    --warm-bg:#fff4d6;
+    --warm-ink:#7a5510;
+    --danger-bg:#fdecec;
+    --radius:20px;
+    --bottom-padding:0px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0a111f;
+      --card:#141f33;
+      --ink:#f2f6fb;
+      --muted:#a9bacc;
+      --line:#2a3a55;
+      --accent:#2ec4b6;
+      --accent-ink:#06201c;
+      --accent-soft:#123a36;
+      --key:#1c2c47;
+      --key-hover:#243657;
+      --key-ink:#f2f6fb;
+      --success:#4ade80;
+      --success-bg:#123524;
+      --warm-bg:#3a2f0e;
+      --warm-ink:#fde68a;
+      --danger-bg:#3d1a1a;
+    }
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none !important}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"Atkinson Hyperlegible", system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background:var(--bg);
+    color:var(--ink);
+    line-height:1.45;
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+    -webkit-tap-highlight-color: transparent;
+  }
+  button{min-height:44px; touch-action:manipulation; cursor:pointer; font-family:inherit}
+  .shell{max-width:680px;margin:0 auto;padding:18px 16px 28px}
+  /* Stats row */
+  .stats{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .pill{
+    background:var(--card);border:1px solid var(--line);border-radius:999px;
+    padding:8px 14px;font-size:15px;font-weight:700;display:flex;gap:6px;align-items:baseline;
+  }
+  .pill span{font-weight:400;color:var(--muted);font-size:13px;letter-spacing:.02em;text-transform:uppercase}
+  .pill strong{font-size:18px}
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:22px 18px 18px;
+  }
+  .instruction{
+    text-align:center;font-size:20px;font-weight:700;line-height:1.3;margin:2px 8px 6px;min-height:52px;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .sub{ text-align:center;color:var(--muted);font-size:16px;margin:0 8px 14px;min-height:24px}
+  /* Number display */
+  .display{
+    background:var(--bg);border:2px solid var(--line);border-radius:16px;
+    min-height:118px;display:flex;align-items:center;justify-content:center;flex-direction:column;
+    padding:14px 10px;gap:6px;
+  }
+  .digits{
+    font-size:56px;font-weight:700;letter-spacing:.18em;text-indent:.18em;line-height:1;
+    font-variant-numeric:tabular-nums;text-align:center;word-break:break-all;
+  }
+  .digits.small{font-size:44px}
+  .slots{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  .slot{
+    width:52px;height:64px;border-radius:12px;border:2px solid var(--line);background:var(--card);
+    display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:700;
+  }
+  .slot.filled{border-color:var(--accent);background:var(--accent-soft)}
+  .slot.empty{color:var(--muted)}
+  .hidden-q{font-size:52px;letter-spacing:.3em;color:var(--muted);font-weight:700}
+  .timer-track{height:10px;background:var(--line);border-radius:999px;overflow:hidden;margin:14px 2px 4px}
+  .timer-fill{height:100%;background:var(--accent);width:100%;border-radius:999px;transition:width .1s linear}
+  .timer-track.off{opacity:0}
+  /* Feedback */
+  .feedback{
+    border-radius:14px;padding:14px 16px;margin-top:14px;font-size:17px;line-height:1.4;display:none;
+  }
+  .feedback.show{display:block}
+  .feedback.good{background:var(--success-bg);color:var(--ink);border:1px solid var(--success)}
+  .feedback.try{background:var(--warm-bg);color:var(--ink);border:1px solid #d9a441}
+  .feedback b{font-size:19px}
+  .feedback .correct-num{font-size:26px;font-weight:700;letter-spacing:.14em;display:block;margin-top:6px;text-align:center}
+  /* Primary actions */
+  .primary{
+    width:100%;margin-top:16px;background:var(--accent);color:var(--accent-ink);border:none;
+    border-radius:14px;padding:16px 18px;font-size:20px;font-weight:700;min-height:60px;
+  }
+  .primary:active{transform:translateY(1px)}
+  .secondary-row{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
+  .secondary{
+    flex:1;min-width:140px;background:transparent;color:var(--ink);border:2px solid var(--line);
+    border-radius:12px;padding:12px;font-size:16px;font-weight:700;min-height:52px;
+  }
+  /* Keypad */
+  .keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+  .keypad[hidden]{display:none}
+  .key{
+    background:var(--key);color:var(--key-ink);border:1px solid var(--line);border-radius:16px;
+    font-size:30px;font-weight:700;min-height:68px;padding:10px;
+  }
+  .key:active{background:var(--key-hover)}
+  .key.util{font-size:16px;font-weight:700;letter-spacing:.02em}
+  .key:disabled{opacity:.38;cursor:default}
+  /* Toggles */
+  .toggles{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  .toggle{
+    flex:1;min-width:150px;display:flex;justify-content:space-between;align-items:center;gap:10px;
+    background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;font-weight:700;min-height:48px;color:var(--ink);
+  }
+  .toggle .state{color:var(--accent);font-size:14px;border:1px solid var(--line);padding:4px 10px;border-radius:999px;background:var(--bg);white-space:nowrap}
+  /* How to play */
+  .how{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+  .how h2{font-size:19px;margin:0 0 8px}
+  .how ol{margin:0;padding-left:22px;font-size:16px;color:var(--ink)}
+  .how li{margin:6px 0}
+  .how p{color:var(--muted);font-size:15px;margin:10px 0 0}
+  .level-note{text-align:center;margin-top:12px;font-size:15px;color:var(--muted)}
+  .level-dots{display:flex;gap:6px;justify-content:center;margin-top:6px}
+  .dot{width:12px;height:12px;border-radius:50%;background:var(--line)}
+  .dot.on{background:var(--accent)}
+
+  /* ---------- CHARM ---------- */
+  html[data-hatch-target="charm"]{color-scheme:dark only}
+  html[data-hatch-target="charm"] body{background:#000;color:#fff;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+  html[data-hatch-target="charm"] .how{display:none}
+  html[data-hatch-target="charm"] .level-note{display:none}
+  html[data-hatch-target="charm"] .secondary-row{margin-top:6px}
+  html[data-hatch-target="charm"] .secondary{min-height:40px;font-size:14px;padding:8px}
+  html[data-hatch-target="charm"] .shell{
+    position:fixed;left:50%;top:50%;width:480px;height:480px;max-width:none;margin:0;padding:70px 48px 18px;
+    background:#000;overflow:hidden;flex-shrink:0;
+  }
+  html[data-hatch-target="charm"] .card{padding:12px;border-radius:18px;background:#101a2c;border-color:#243657}
+  html[data-hatch-target="charm"] .stats{margin-bottom:8px}
+  html[data-hatch-target="charm"] .pill{padding:6px 10px;font-size:14px}
+  html[data-hatch-target="charm"] .instruction{font-size:19px;min-height:44px;margin-bottom:2px}
+  html[data-hatch-target="charm"] .sub{font-size:14px;min-height:20px;margin-bottom:8px}
+  html[data-hatch-target="charm"] .display{min-height:76px;padding:8px}
+  html[data-hatch-target="charm"] .digits{font-size:42px}
+  html[data-hatch-target="charm"] .slot{width:40px;height:50px;font-size:28px}
+  html[data-hatch-target="charm"] .keypad{gap:7px;margin-top:10px}
+  html[data-hatch-target="charm"] .key{min-height:54px;font-size:24px;border-radius:12px}
+  html[data-hatch-target="charm"] .primary{min-height:52px;font-size:18px;margin-top:10px;padding:12px}
+  html[data-hatch-target="charm"] .toggles{display:none}
+  html[data-hatch-target="charm"] .timer-track{margin-top:8px}
+  html[data-hatch-target="charm"] .feedback{font-size:15px;padding:10px;margin-top:10px}
+  @media (max-width:420px){
+    .digits{font-size:48px}
+    .slot{width:46px;height:58px}
+    .instruction{font-size:19px}
+  }
+</style>
+</head>
+<body>
+<div class="shell" id="shell">
+  <div class="stats" aria-label="Your progress">
+    <div class="pill"><span>Round</span><strong id="roundNum">—</strong></div>
+    <div class="pill"><span>Digits</span><strong id="lenNum">3</strong></div>
+    <div class="pill"><span>Correct</span><strong id="correctNum">0</strong></div>
+    <div class="pill"><span>Streak</span><strong id="streakNum">0</strong></div>
+  </div>
+
+  <section class="card" aria-live="polite">
+    <p class="instruction" id="instruction">Ready when you are</p>
+    <p class="sub" id="subText">A number will appear. Remember it, then tap it back.</p>
+
+    <div class="display" id="displayBox">
+      <div id="displayContent"><div class="hidden-q" aria-hidden="true">? ? ?</div></div>
+    </div>
+
+    <div class="timer-track off" id="timerTrack" aria-hidden="true"><div class="timer-fill" id="timerFill"></div></div>
+
+    <div class="feedback" id="feedback" role="status"></div>
+
+    <button class="primary" id="mainBtn">▶ &nbsp;Start — Show me a number</button>
+
+    <div class="keypad" id="keypad" hidden>
+      <button class="key" data-digit="1">1</button>
+      <button class="key" data-digit="2">2</button>
+      <button class="key" data-digit="3">3</button>
+      <button class="key" data-digit="4">4</button>
+      <button class="key" data-digit="5">5</button>
+      <button class="key" data-digit="6">6</button>
+      <button class="key" data-digit="7">7</button>
+      <button class="key" data-digit="8">8</button>
+      <button class="key" data-digit="9">9</button>
+      <button class="key util" id="clearBtn">Clear</button>
+      <button class="key" data-digit="0">0</button>
+      <button class="key util" id="backBtn">⌫ Delete</button>
+    </div>
+
+    <div class="secondary-row" id="recallTools" hidden>
+      <button class="secondary" id="peekBtn">👀 Peek at number (1 left)</button>
+      <button class="secondary" id="giveUpBtn">Show answer</button>
+    </div>
+
+    <div class="level-note">
+      Level grows after 2 correct in a row — and gets easier if it feels hard. No timer on your answer, take your time.
+      <div class="level-dots" id="levelDots" aria-hidden="true"></div>
+    </div>
+  </section>
+
+  <div class="toggles">
+    <button class="toggle" id="timeToggle" aria-label="Toggle extra time to look at the number">More time to look <span class="state" id="timeState">Off</span></button>
+    <button class="toggle" id="soundToggle" aria-label="Toggle sound">Sound <span class="state" id="soundState">On</span></button>
+  </div>
+
+  <section class="how">
+    <h2>How to play</h2>
+    <ol>
+      <li>Tap <strong>Start</strong>. A number appears for a few seconds — say it out loud to help remember it.</li>
+      <li>The number hides. Tap the digits back on the big keypad, in order.</li>
+      <li>Got stuck? Tap <strong>Peek</strong> once per round, or <strong>Show answer</strong> — there is no penalty.</li>
+    </ol>
+    <p>It starts with just 3 digits. Two correct in a row adds one more digit, up to 7. Two hard rounds in a row drops it back down. This game is for practice and fun — a low score is just information, not a grade.</p>
+    <p><strong>Tip that helps:</strong> chunk the number. For 4 8 2 9, think “forty-eight, twenty-nine.” For longer numbers, picture them on a phone keypad as you say them.</p>
+  </section>
+</div>
+
+<script>
+(function(){
+  var shell = document.getElementById('shell');
+  function fitCharm(){
+    if(document.documentElement.dataset.hatchTarget !== 'charm') return;
+    var s = Math.min(window.innerWidth, window.innerHeight) / 480;
+    if(!isFinite(s) || s<=0) s=1;
+    shell.style.transform = 'translate(-50%, -50%) scale(' + s + ')';
+  }
+  window.addEventListener('resize', fitCharm);
+  fitCharm();
+  document.addEventListener('contextmenu', function(e){ if(document.documentElement.dataset.hatchTarget==='charm') e.preventDefault(); });
+
+  var roundEl=document.getElementById('roundNum');
+  var lenEl=document.getElementById('lenNum');
+  var correctEl=document.getElementById('correctNum');
+  var streakEl=document.getElementById('streakNum');
+  var instruction=document.getElementById('instruction');
+  var subText=document.getElementById('subText');
+  var displayContent=document.getElementById('displayContent');
+  var timerTrack=document.getElementById('timerTrack');
+  var timerFill=document.getElementById('timerFill');
+  var feedback=document.getElementById('feedback');
+  var mainBtn=document.getElementById('mainBtn');
+  var keypad=document.getElementById('keypad');
+  var recallTools=document.getElementById('recallTools');
+  var peekBtn=document.getElementById('peekBtn');
+  var giveUpBtn=document.getElementById('giveUpBtn');
+  var clearBtn=document.getElementById('clearBtn');
+  var backBtn=document.getElementById('backBtn');
+  var levelDots=document.getElementById('levelDots');
+  var timeToggle=document.getElementById('timeToggle');
+  var soundToggle=document.getElementById('soundToggle');
+  var timeState=document.getElementById('timeState');
+  var soundState=document.getElementById('soundState');
+
+  var state={
+    phase:'idle', // idle | showing | recall | feedback
+    length:3,
+    round:0,
+    correct:0,
+    streak:0,
+    bestStreak:0,
+    wrongStreak:0,
+    target:'',
+    input:'',
+    peeksLeft:1,
+    extraTime:false,
+    sound:true,
+    timerId:null,
+    timerStart:0,
+    timerDur:0,
+    checking:false
+  };
+
+  var praise=["Well done — you got it exactly right.","Great remembering! That's spot on.","Perfect. You held that number in mind beautifully.","Exactly right. Nice work.","You did it — every digit in the right order."];
+  var gentle=["Good try — that was close.","No worry at all. Let's look at it together.","That's okay. This is how memory gets stronger.","Good effort. Here's the number again so you can see it."];
+
+  var audioCtx=null;
+  function ensureAudio(){
+    if(!state.sound) return null;
+    try{
+      if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+      if(audioCtx.state==='suspended') audioCtx.resume();
+      return audioCtx;
+    }catch(e){ return null; }
+  }
+  function tone(freq, dur, delay, vol){
+    var ctx=ensureAudio(); if(!ctx) return;
+    var t=ctx.currentTime+(delay||0);
+    var o=ctx.createOscillator(), g=ctx.createGain();
+    o.type='sine'; o.frequency.value=freq;
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(vol||0.22, t+0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(t); o.stop(t+dur+0.05);
+  }
+  function playClick(){ tone(620,0.08,0,0.12); }
+  function playGood(){ tone(523,0.16,0,0.22); tone(659,0.16,0.14,0.22); tone(784,0.28,0.28,0.22); }
+  function playSoft(){ tone(392,0.18,0,0.16); tone(330,0.24,0.14,0.14); }
+  function buzz(ms){ try{ if(navigator.vibrate) navigator.vibrate(ms||12); }catch(e){} }
+
+  function renderStats(){
+    roundEl.textContent = state.round===0 ? '—' : String(state.round);
+    lenEl.textContent = String(state.length);
+    correctEl.textContent = String(state.correct);
+    streakEl.textContent = String(state.streak);
+    levelDots.innerHTML='';
+    for(var i=3;i<=7;i++){
+      var d=document.createElement('div'); d.className='dot'+(i<=state.length?' on':''); levelDots.appendChild(d);
+    }
+  }
+  function showFeedback(kind, html){
+    feedback.className='feedback show '+kind;
+    feedback.innerHTML=html;
+  }
+  function hideFeedback(){ feedback.className='feedback'; feedback.innerHTML=''; }
+
+  function genNumber(len){
+    var s='';
+    // first digit 1-9 so it reads like a real number
+    s += String(1+Math.floor(Math.random()*9));
+    for(var i=1;i<len;i++) s+=String(Math.floor(Math.random()*10));
+    return s;
+  }
+  function showDuration(){
+    var base = 2800 + state.length*900;
+    if(state.extraTime) base = base*1.7;
+    return base;
+  }
+
+  function startRound(){
+    ensureAudio();
+    state.round++;
+    state.target=genNumber(state.length);
+    state.input='';
+    state.peeksLeft=1;
+    state.checking=false;
+    state.phase='showing';
+    hideFeedback();
+    keypad.hidden=true;
+    recallTools.hidden=true;
+    peekBtn.textContent='👀 Peek at number (1 left)';
+    peekBtn.disabled=false;
+    instruction.textContent='Memorize this number';
+    subText.textContent='Say it out loud. It will hide in a few seconds.';
+    displayContent.innerHTML='<div class="digits'+(state.length>=6?' small':'')+'" aria-label="Number to remember: '+state.target.split('').join(' ')+'">'+state.target+'</div>';
+    mainBtn.textContent='I remember it — Hide it now';
+    // timer
+    var dur=showDuration();
+    state.timerDur=dur; state.timerStart=Date.now();
+    timerTrack.classList.remove('off');
+    timerFill.style.width='100%';
+    if(state.timerId) clearInterval(state.timerId);
+    state.timerId=setInterval(function(){
+      var left=dur-(Date.now()-state.timerStart);
+      var pct=Math.max(0, left/dur*100);
+      timerFill.style.width=pct+'%';
+      if(left<=0){ clearInterval(state.timerId); state.timerId=null; hideAndRecall(); }
+    },80);
+    renderStats();
+  }
+
+  function hideAndRecall(){
+    if(state.phase!=='showing') return;
+    if(state.timerId){ clearInterval(state.timerId); state.timerId=null; }
+    timerTrack.classList.add('off');
+    state.phase='recall';
+    instruction.textContent='Now tap it back';
+    subText.textContent='Tap the digits in order. Take as long as you need.';
+    renderSlots();
+    keypad.hidden=false;
+    recallTools.hidden=false;
+    mainBtn.textContent='Check my answer';
+    updateMainBtn();
+  }
+
+  function renderSlots(){
+    var html='<div class="slots" aria-label="Your answer">';
+    for(var i=0;i<state.length;i++){
+      var ch=state.input[i];
+      if(ch) html+='<div class="slot filled">'+ch+'</div>';
+      else html+='<div class="slot empty">·</div>';
+    }
+    html+='</div>';
+    displayContent.innerHTML=html;
+  }
+
+  function updateMainBtn(){
+    // Enable check only when full length entered, but keep button visible for guidance
+    if(state.phase==='recall'){
+      mainBtn.disabled = state.input.length!==state.length;
+      mainBtn.style.opacity = mainBtn.disabled ? '0.55' : '1';
+      mainBtn.textContent = state.input.length===state.length ? '✓ Check my answer' : 'Type '+state.length+' digits… ('+state.input.length+'/'+state.length+')';
+    } else {
+      mainBtn.disabled=false; mainBtn.style.opacity='1';
+    }
+  }
+
+  function pressDigit(d){
+    if(state.phase!=='recall' || state.checking) return;
+    if(state.input.length>=state.length) return;
+    state.input+=d;
+    playClick(); buzz(10);
+    renderSlots(); updateMainBtn();
+    if(state.input.length===state.length){
+      // brief pause so player sees last digit, then auto-check
+      state.checking=true;
+      setTimeout(checkAnswer, 450);
+    }
+  }
+
+  function checkAnswer(){
+    if(state.phase!=='recall') return;
+    if(state.input.length!==state.length){ state.checking=false; return; }
+    state.phase='feedback';
+    keypad.hidden=true; recallTools.hidden=true;
+    if(state.input===state.target){
+      state.correct++; state.streak++; state.wrongStreak=0;
+      if(state.streak>state.bestStreak) state.bestStreak=state.streak;
+      var leveled=false;
+      if(state.streak>=2 && state.length<7){ state.length++; state.streak=0; leveled=true; }
+      playGood(); buzz(24);
+      var msg=praise[Math.floor(Math.random()*praise.length)];
+      showFeedback('good','<b>✓ Correct!</b> '+msg+(leveled?'<br><strong>Level up — next number has '+state.length+' digits.</strong> You earned it.':'')+'<span class="correct-num">'+state.target+'</span>');
+      instruction.textContent='Correct!';
+      subText.textContent='Round '+state.round+' done · '+state.correct+' correct so far · Best streak '+state.bestStreak;
+    } else {
+      state.streak=0; state.wrongStreak++;
+      var lowered=false;
+      if(state.wrongStreak>=2 && state.length>3){ state.length--; state.wrongStreak=0; lowered=true; }
+      playSoft();
+      var msg2=gentle[Math.floor(Math.random()*gentle.length)];
+      showFeedback('try','<b>Not quite — and that\'s okay.</b> '+msg2+'<br>You tapped: <strong style="letter-spacing:.12em">'+state.input+'</strong><br>The number was:<span class="correct-num">'+state.target+'</span>'+(lowered?'<br>Next round will be a little shorter — '+state.length+' digits — to build back up.':''));
+      instruction.textContent='Let\'s look at it together';
+      subText.textContent='Read the correct number out loud once. That helps next time.';
+    }
+    displayContent.innerHTML='<div class="digits'+(state.length>=6?' small':'')+'">'+state.target+'</div>';
+    mainBtn.textContent='Next number →';
+    mainBtn.disabled=false; mainBtn.style.opacity='1';
+    state.checking=false;
+    renderStats();
+  }
+
+  mainBtn.addEventListener('click', function(){
+    ensureAudio();
+    if(state.phase==='idle' || state.phase==='feedback'){ startRound(); }
+    else if(state.phase==='showing'){ hideAndRecall(); }
+    else if(state.phase==='recall'){ checkAnswer(); }
+  });
+
+  keypad.addEventListener('click', function(e){
+    var b=e.target.closest('[data-digit]');
+    if(b) pressDigit(b.getAttribute('data-digit'));
+  });
+  clearBtn.addEventListener('click', function(){
+    if(state.phase!=='recall') return;
+    state.input=''; state.checking=false; renderSlots(); updateMainBtn();
+  });
+  backBtn.addEventListener('click', function(){
+    if(state.phase!=='recall') return;
+    state.input=state.input.slice(0,-1); state.checking=false; renderSlots(); updateMainBtn();
+  });
+
+  peekBtn.addEventListener('click', function(){
+    if(state.phase!=='recall' || state.peeksLeft<=0) return;
+    state.peeksLeft--;
+    peekBtn.disabled=true;
+    peekBtn.textContent='Showing…';
+    var saved=state.input;
+    displayContent.innerHTML='<div class="digits'+(state.length>=6?' small':'')+'">'+state.target+'</div><div style="color:var(--muted);font-size:14px">Look quickly — hiding again…</div>';
+    setTimeout(function(){
+      if(state.phase==='recall'){ renderSlots(); peekBtn.textContent='👀 Peek used'; }
+    }, 1600);
+  });
+
+  giveUpBtn.addEventListener('click', function(){
+    if(state.phase!=='recall') return;
+    // Treat as a learning round, not a failure streak harshly: count as wrong for adaptation once
+    state.input = state.input.padEnd ? state.input.padEnd(state.length,'·') : state.input;
+    // Show answer directly
+    state.phase='feedback';
+    keypad.hidden=true; recallTools.hidden=true;
+    state.streak=0;
+    playSoft();
+    showFeedback('try','<b>Here\'s the answer — no penalty for looking.</b><br>Say it out loud once, then try the next one.<span class="correct-num">'+state.target+'</span>');
+    instruction.textContent='Here\'s the number';
+    subText.textContent='Looking is learning. Next round, see how much comes back.';
+    displayContent.innerHTML='<div class="digits">'+state.target+'</div>';
+    mainBtn.textContent='Next number →';
+    mainBtn.disabled=false; mainBtn.style.opacity='1';
+    renderStats();
+  });
+
+  timeToggle.addEventListener('click', function(){
+    state.extraTime=!state.extraTime;
+    timeState.textContent=state.extraTime?'On':'Off';
+  });
+  soundToggle.addEventListener('click', function(){
+    state.sound=!state.sound;
+    soundState.textContent=state.sound?'On':'Off';
+    if(state.sound) ensureAudio();
+  });
+
+  // Keyboard support for desktop
+  document.addEventListener('keydown', function(e){
+    if(state.phase==='recall' && /^[0-9]$/.test(e.key)) pressDigit(e.key);
+    else if(state.phase==='recall' && e.key==='Backspace'){ e.preventDefault(); backBtn.click(); }
+    else if(e.key==='Enter'){
+      if(state.phase==='idle'||state.phase==='feedback') startRound();
+      else if(state.phase==='showing') hideAndRecall();
+    }
+  });
+
+  renderStats();
+  updateMainBtn();
+})();
+</script>
+</body>
+</html>

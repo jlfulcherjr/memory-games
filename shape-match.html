@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <script id="hatch-space-target">
+    (() => {
+      const params = new URLSearchParams(location.hash.slice(1));
+      const root = document.documentElement;
+      const target = params.get("hatch_target");
+      if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+      const widget = params.get("hatch_view") === "widget";
+      root.dataset.hatchView = widget ? "widget" : "app";
+      if (widget) {
+        root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+        root.dataset.hatchInstance = params.get("hatch_instance") || "";
+        const sizes = ["small", "medium", "large", "watch", "watch_round"];
+        root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+        const style = document.createElement("style");
+        style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+        document.head.prepend(style);
+      }
+    })();
+  </script>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Shape Match</title>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      :root {
+        --bg: #e9f1f4;
+        --panel: #ffffff;
+        --panel-edge: #c9d8de;
+        --ink: #17303a;
+        --ink-soft: #47626e;
+        --accent: #0f766e;
+        --accent-ink: #ffffff;
+        --good: #15803d;
+        --good-bg: #dcf2e3;
+        --try-bg: #fdeeda;
+        --try-ink: #7c4a03;
+        --dot-off: #c3d3d9;
+        --shadow: 0 2px 10px rgba(23, 48, 58, 0.10);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0d171c;
+          --panel: #18262d;
+          --panel-edge: #33474f;
+          --ink: #eef6f8;
+          --ink-soft: #a9c0c8;
+          --accent: #2dd4bf;
+          --accent-ink: #06231f;
+          --good: #4ade80;
+          --good-bg: #14301f;
+          --try-bg: #3a2a10;
+          --try-ink: #fcd34d;
+          --dot-off: #33474f;
+          --shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: ui-rounded, "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #frame {
+        max-width: 620px;
+        margin: 0 auto;
+        padding: 20px 16px 28px;
+      }
+      h1 {
+        font-size: 2rem;
+        line-height: 1.15;
+        margin: 4px 0 6px;
+        letter-spacing: 0.01em;
+      }
+      .how {
+        font-size: 1.15rem;
+        line-height: 1.45;
+        color: var(--ink-soft);
+        margin: 0 0 16px;
+      }
+      .progress-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+      .round-label {
+        font-size: 1.05rem;
+        font-weight: 700;
+      }
+      .dots { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+      .dot {
+        width: 16px; height: 16px; border-radius: 50%;
+        background: var(--dot-off);
+      }
+      .dot.done { background: var(--accent); }
+      .target-card {
+        background: var(--panel);
+        border: 2px solid var(--panel-edge);
+        border-radius: 20px;
+        box-shadow: var(--shadow);
+        padding: 16px 16px 20px;
+        text-align: center;
+        margin-bottom: 16px;
+      }
+      .target-card .find-label {
+        font-size: 1.1rem;
+        font-weight: 700;
+        margin: 0 0 8px;
+      }
+      .target-shape { height: 132px; display: flex; align-items: center; justify-content: center; }
+      .target-shape svg { width: 124px; height: 124px; }
+      .target-name {
+        font-size: 1.35rem;
+        font-weight: 800;
+        margin: 8px 0 0;
+      }
+      .choices {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+      }
+      .choice {
+        background: var(--panel);
+        border: 3px solid var(--panel-edge);
+        border-radius: 20px;
+        box-shadow: var(--shadow);
+        padding: 14px 8px 12px;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        min-height: 148px;
+        font: inherit;
+        color: var(--ink);
+        touch-action: manipulation;
+      }
+      .choice svg { width: 84px; height: 84px; }
+      .choice .choice-name { font-size: 1.1rem; font-weight: 700; }
+      .choice:active { transform: scale(0.98); }
+      .choice:focus-visible, .big-btn:focus-visible, .small-btn:focus-visible {
+        outline: 4px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .choice.correct {
+        border-color: var(--good);
+        background: var(--good-bg);
+      }
+      .choice.dim { opacity: 0.45; }
+      .feedback {
+        min-height: 62px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        font-size: 1.25rem;
+        font-weight: 700;
+        line-height: 1.35;
+        padding: 10px 14px;
+        margin: 16px 0 0;
+        border-radius: 16px;
+      }
+      .feedback.good { background: var(--good-bg); color: var(--good); }
+      .feedback.try { background: var(--try-bg); color: var(--try-ink); }
+      .feedback.idle { color: var(--ink-soft); font-weight: 600; font-size: 1.1rem; }
+      .actions { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
+      .big-btn {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border: none;
+        border-radius: 18px;
+        font: inherit;
+        font-size: 1.35rem;
+        font-weight: 800;
+        padding: 18px 20px;
+        min-height: 64px;
+        cursor: pointer;
+        touch-action: manipulation;
+        width: 100%;
+      }
+      .big-btn:active { transform: scale(0.99); }
+      .small-btn {
+        background: none;
+        border: none;
+        color: var(--ink-soft);
+        font: inherit;
+        font-size: 1rem;
+        font-weight: 600;
+        text-decoration: underline;
+        padding: 10px;
+        min-height: 44px;
+        cursor: pointer;
+        align-self: center;
+      }
+      .finish {
+        background: var(--panel);
+        border: 2px solid var(--panel-edge);
+        border-radius: 20px;
+        box-shadow: var(--shadow);
+        text-align: center;
+        padding: 32px 20px;
+      }
+      .finish .big-star { font-size: 3.2rem; line-height: 1; }
+      .finish h2 { font-size: 1.8rem; margin: 12px 0 8px; }
+      .finish p { font-size: 1.15rem; color: var(--ink-soft); line-height: 1.5; margin: 0 0 22px; }
+      [hidden] { display: none !important; }
+      @keyframes pop {
+        0% { transform: scale(1); }
+        40% { transform: scale(1.12); }
+        100% { transform: scale(1); }
+      }
+      .choice.correct svg { animation: pop 0.45s ease; }
+      @media (prefers-reduced-motion: reduce) {
+        .choice.correct svg { animation: none; }
+        .choice:active, .big-btn:active { transform: none; }
+      }
+
+      /* ---------- Muse Charm: 480x480, never scrolls ---------- */
+      html[data-hatch-target="charm"] { color-scheme: dark only; }
+      html[data-hatch-target="charm"] body {
+        background: #000;
+        padding-bottom: 0;
+        overflow: hidden;
+      }
+      html[data-hatch-target="charm"] #frame {
+        position: fixed;
+        left: 50%; top: 50%;
+        width: 480px; height: 480px;
+        max-width: none;
+        margin: 0;
+        padding: 60px 52px 12px;
+        background: #0d171c;
+        color: #eef6f8;
+        --bg: #0d171c;
+        --panel: #18262d;
+        --panel-edge: #33474f;
+        --ink: #eef6f8;
+        --ink-soft: #a9c0c8;
+        --accent: #2dd4bf;
+        --accent-ink: #06231f;
+        --good: #4ade80;
+        --good-bg: #14301f;
+        --try-bg: #3a2a10;
+        --try-ink: #fcd34d;
+        --dot-off: #33474f;
+        transform-origin: center center;
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: manipulation;
+        overflow: hidden;
+      }
+      html[data-hatch-target="charm"] h1 { display: none; }
+      html[data-hatch-target="charm"] .how { display: none; }
+      html[data-hatch-target="charm"] .progress-row { margin-bottom: 6px; justify-content: center; }
+      html[data-hatch-target="charm"] .dots { display: none; }
+      html[data-hatch-target="charm"] .round-label { font-size: 0.95rem; }
+      html[data-hatch-target="charm"] .target-card {
+        padding: 6px 10px; margin-bottom: 8px; border-radius: 16px;
+        display: flex; align-items: center; justify-content: center; gap: 14px;
+      }
+      html[data-hatch-target="charm"] .target-card .find-label { display: none; }
+      html[data-hatch-target="charm"] .target-shape { height: 54px; }
+      html[data-hatch-target="charm"] .target-shape svg { width: 52px; height: 52px; }
+      html[data-hatch-target="charm"] .target-name { font-size: 1.1rem; margin-top: 0; }
+      html[data-hatch-target="charm"] .choices { gap: 8px; }
+      html[data-hatch-target="charm"] .choice { min-height: 96px; padding: 6px 4px; border-radius: 16px; gap: 2px; justify-content: center; }
+      html[data-hatch-target="charm"] .choice svg { width: 54px; height: 54px; }
+      html[data-hatch-target="charm"] .choice .choice-name { font-size: 0.95rem; }
+      html[data-hatch-target="charm"] .feedback { min-height: 36px; font-size: 1rem; margin-top: 8px; padding: 5px 10px; }
+      html[data-hatch-target="charm"] .feedback.idle { font-size: 0.95rem; }
+      html[data-hatch-target="charm"] .actions { margin-top: 8px; }
+      html[data-hatch-target="charm"] .big-btn { min-height: 54px; font-size: 1.15rem; padding: 10px 16px; border-radius: 14px; }
+      html[data-hatch-target="charm"] .small-btn { display: none; }
+      html[data-hatch-target="charm"] .finish { padding: 20px 14px; }
+      html[data-hatch-target="charm"] .finish h2 { font-size: 1.5rem; }
+    </style>
+  </head>
+  <body>
+    <div id="frame">
+      <main id="gameView">
+        <h1>Shape Match</h1>
+        <p class="how">Look at the big shape on top. Then tap the same shape below. There is no timer — take all the time you like.</p>
+
+        <div class="progress-row">
+          <span class="round-label" id="roundLabel">Round 1 of 10</span>
+          <span class="dots" id="dots" aria-hidden="true"></span>
+        </div>
+
+        <section class="target-card" aria-label="Shape to find">
+          <p class="find-label">Find this shape:</p>
+          <div class="target-shape" id="targetShape"></div>
+          <p class="target-name" id="targetName"></p>
+        </section>
+
+        <div class="choices" id="choices" role="group" aria-label="Choices"></div>
+
+        <p class="feedback idle" id="feedback" role="status" aria-live="polite">Tap the matching shape below.</p>
+
+        <div class="actions">
+          <button class="big-btn" id="nextBtn" type="button" hidden>Next shape</button>
+          <button class="small-btn" id="restartBtn" type="button">Start over</button>
+        </div>
+      </main>
+
+      <section class="finish" id="finishView" hidden>
+        <div class="big-star" aria-hidden="true">★</div>
+        <h2>Well done!</h2>
+        <p>You matched all 10 shapes.<br />Great work.</p>
+        <button class="big-btn" id="againBtn" type="button">Play again</button>
+      </section>
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        // Charm frame scaling
+        if (document.documentElement.dataset.hatchTarget === "charm") {
+          var frame = document.getElementById("frame");
+          var fit = function () {
+            var s = Math.min(window.innerWidth, window.innerHeight) / 480;
+            frame.style.transform = "translate(-50%, -50%) scale(" + s + ")";
+          };
+          fit();
+          window.addEventListener("resize", fit);
+          document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+        }
+
+        var SHAPES = [
+          { id: "circle",    name: "Circle",    colorName: "Red",    fill: "#e03131", stroke: "#8f1d1d" },
+          { id: "square",    name: "Square",    colorName: "Blue",   fill: "#2470c2", stroke: "#144a82" },
+          { id: "triangle",  name: "Triangle",  colorName: "Green",  fill: "#2f9e44", stroke: "#1c6630" },
+          { id: "star",      name: "Star",      colorName: "Gold",   fill: "#f2b705", stroke: "#9a7403" },
+          { id: "heart",     name: "Heart",     colorName: "Pink",   fill: "#e64980", stroke: "#9c2b55" },
+          { id: "diamond",   name: "Diamond",   colorName: "Purple", fill: "#7048c9", stroke: "#472b87" },
+          { id: "oval",      name: "Oval",      colorName: "Teal",   fill: "#0ca3a3", stroke: "#076b6b" },
+          { id: "rectangle", name: "Rectangle", colorName: "Orange", fill: "#e8730c", stroke: "#96500a" }
+        ];
+
+        function shapeSVG(shape) {
+          var f = shape.fill, s = shape.stroke, inner = "";
+          switch (shape.id) {
+            case "circle":
+              inner = '<circle cx="50" cy="50" r="38" fill="' + f + '" stroke="' + s + '" stroke-width="5"/>';
+              break;
+            case "square":
+              inner = '<rect x="14" y="14" width="72" height="72" rx="8" fill="' + f + '" stroke="' + s + '" stroke-width="5"/>';
+              break;
+            case "triangle":
+              inner = '<polygon points="50,12 90,84 10,84" fill="' + f + '" stroke="' + s + '" stroke-width="5" stroke-linejoin="round"/>';
+              break;
+            case "star":
+              inner = '<polygon points="50,8 62,37 93,38 68,58 77,89 50,70 23,89 32,58 7,38 38,37" fill="' + f + '" stroke="' + s + '" stroke-width="4" stroke-linejoin="round"/>';
+              break;
+            case "heart":
+              inner = '<path d="M50 86 C20 62 12 44 12 31 C12 18 21 10 32 10 C40 10 47 15 50 22 C53 15 60 10 68 10 C79 10 88 18 88 31 C88 44 80 62 50 86 Z" fill="' + f + '" stroke="' + s + '" stroke-width="4" stroke-linejoin="round"/>';
+              break;
+            case "diamond":
+              inner = '<polygon points="50,8 88,50 50,92 12,50" fill="' + f + '" stroke="' + s + '" stroke-width="5" stroke-linejoin="round"/>';
+              break;
+            case "oval":
+              inner = '<ellipse cx="50" cy="50" rx="42" ry="28" fill="' + f + '" stroke="' + s + '" stroke-width="5"/>';
+              break;
+            case "rectangle":
+              inner = '<rect x="8" y="26" width="84" height="48" rx="8" fill="' + f + '" stroke="' + s + '" stroke-width="5"/>';
+              break;
+          }
+          return '<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">' + inner + "</svg>";
+        }
+
+        var TOTAL = 10;
+        var round = 0;
+        var target = null;
+        var locked = false;
+        var lastTargetId = null;
+
+        var roundLabel = document.getElementById("roundLabel");
+        var dotsEl = document.getElementById("dots");
+        var targetShapeEl = document.getElementById("targetShape");
+        var targetNameEl = document.getElementById("targetName");
+        var choicesEl = document.getElementById("choices");
+        var feedbackEl = document.getElementById("feedback");
+        var nextBtn = document.getElementById("nextBtn");
+        var restartBtn = document.getElementById("restartBtn");
+        var againBtn = document.getElementById("againBtn");
+        var gameView = document.getElementById("gameView");
+        var finishView = document.getElementById("finishView");
+
+        // Gentle sounds, created on first tap so the device allows them.
+        var audioCtx = null, masterGain = null;
+        function ensureAudio() {
+          if (audioCtx) { if (audioCtx.state === "suspended") audioCtx.resume(); return; }
+          try {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            audioCtx = new AC();
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = 0.45;
+            masterGain.connect(audioCtx.destination);
+          } catch (e) { audioCtx = null; }
+        }
+        function tone(freq, start, dur) {
+          if (!audioCtx || !masterGain) return;
+          var osc = audioCtx.createOscillator();
+          var g = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = freq;
+          var t = audioCtx.currentTime + start;
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(0.9, t + 0.03);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+          osc.connect(g); g.connect(masterGain);
+          osc.start(t); osc.stop(t + dur + 0.05);
+        }
+        function playCorrect() { tone(523.25, 0, 0.28); tone(783.99, 0.14, 0.4); }
+        function playTry() { tone(329.63, 0, 0.22); }
+
+        function shuffle(arr) {
+          var a = arr.slice();
+          for (var i = a.length - 1; i > 0; i--) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var t = a[i]; a[i] = a[j]; a[j] = t;
+          }
+          return a;
+        }
+
+        function renderDots() {
+          dotsEl.innerHTML = "";
+          for (var i = 0; i < TOTAL; i++) {
+            var d = document.createElement("span");
+            d.className = "dot" + (i < round ? " done" : "");
+            dotsEl.appendChild(d);
+          }
+        }
+
+        function setFeedback(text, kind) {
+          feedbackEl.textContent = text;
+          feedbackEl.className = "feedback " + kind;
+        }
+
+        function newRound() {
+          locked = false;
+          nextBtn.hidden = true;
+          // Pick a target that is not the same as last round's.
+          var pool = SHAPES.filter(function (s) { return s.id !== lastTargetId; });
+          target = pool[Math.floor(Math.random() * pool.length)];
+          lastTargetId = target.id;
+
+          var others = shuffle(SHAPES.filter(function (s) { return s.id !== target.id; })).slice(0, 3);
+          var options = shuffle([target].concat(others));
+
+          roundLabel.textContent = "Round " + (round + 1) + " of " + TOTAL;
+          renderDots();
+          targetShapeEl.innerHTML = shapeSVG(target);
+          targetNameEl.textContent = target.colorName + " " + target.name;
+          setFeedback("Tap the matching shape below.", "idle");
+
+          choicesEl.innerHTML = "";
+          options.forEach(function (shape) {
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "choice";
+            btn.setAttribute("aria-label", shape.colorName + " " + shape.name);
+            btn.innerHTML = shapeSVG(shape) + '<span class="choice-name">' + shape.colorName + " " + shape.name + "</span>";
+            btn.addEventListener("click", function () { pick(shape, btn); });
+            choicesEl.appendChild(btn);
+          });
+        }
+
+        function pick(shape, btn) {
+          ensureAudio();
+          if (locked) return;
+          if (shape.id === target.id) {
+            locked = true;
+            round++;
+            btn.classList.add("correct");
+            var buttons = choicesEl.querySelectorAll(".choice");
+            buttons.forEach(function (b) { if (b !== btn) b.classList.add("dim"); b.disabled = true; });
+            renderDots();
+            playCorrect();
+            if (navigator.vibrate) { try { navigator.vibrate(15); } catch (e) {} }
+            if (round >= TOTAL) {
+              setFeedback("That's right! That was the last one.", "good");
+              nextBtn.textContent = "See how you did";
+            } else {
+              setFeedback("That's right! Well done.", "good");
+              nextBtn.textContent = "Next shape";
+            }
+            nextBtn.hidden = false;
+            nextBtn.focus();
+          } else {
+            playTry();
+            setFeedback("Not quite. Look at the shape on top and try again.", "try");
+          }
+        }
+
+        nextBtn.addEventListener("click", function () {
+          ensureAudio();
+          if (round >= TOTAL) {
+            gameView.hidden = true;
+            finishView.hidden = false;
+            againBtn.focus();
+          } else {
+            newRound();
+          }
+        });
+
+        function startGame() {
+          round = 0;
+          lastTargetId = null;
+          finishView.hidden = true;
+          gameView.hidden = false;
+          newRound();
+        }
+
+        restartBtn.addEventListener("click", startGame);
+        againBtn.addEventListener("click", function () { ensureAudio(); startGame(); });
+
+        startGame();
+      })();
+    </script>
+  </body>
+</html>

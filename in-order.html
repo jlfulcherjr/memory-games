@@ -1,0 +1,716 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>In Order — 10 Memory Games</title>
+<script id="hatch-space-target">
+    (() => {
+      const params = new URLSearchParams(location.hash.slice(1));
+      const root = document.documentElement;
+      const target = params.get("hatch_target");
+      if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+      const widget = params.get("hatch_view") === "widget";
+      root.dataset.hatchView = widget ? "widget" : "app";
+      if (widget) {
+        root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+        root.dataset.hatchInstance = params.get("hatch_instance") || "";
+        const sizes = ["small", "medium", "large", "watch", "watch_round"];
+        root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+        const style = document.createElement("style");
+        style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+        document.head.prepend(style);
+      }
+    })();
+  </script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Fraunces:opsz,wght@9..144,700;9..144,900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#edf2ef; --surface:#ffffff; --surface2:#e2ebe6; --ink:#13211c; --muted:#4d5f57;
+  --line:#c8d6cf; --accent:#0c6656; --accent-ink:#ffffff; --accent-soft:#d7ebe3;
+  --gold:#9a6206; --gold-soft:#fdeec9; --good:#0c6656; --warm:#b3402a; --warm-soft:#fde3dc;
+  --blue:#2456a6; --blue-soft:#dbe7fb; --radius:20px;
+  --bottom-pad:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1714; --surface:#1a2621; --surface2:#223129; --ink:#edf5f1; --muted:#a9bcb3;
+    --line:#33463d; --accent:#3ec9a7; --accent-ink:#07231b; --accent-soft:#173d33;
+    --gold:#f2c14e; --gold-soft:#3d3212; --good:#3ec9a7; --warm:#ff9a82; --warm-soft:#45231c;
+    --blue:#8db4f5; --blue-soft:#1d335c;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} *{transition:none!important; animation:none!important} }
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Atkinson Hyperlegible",system-ui,-apple-system,Segoe UI,sans-serif;font-size:19px;line-height:1.5;padding-bottom:var(--bottom-pad)}
+button{font:inherit;cursor:pointer;min-height:52px}
+.wrap{max-width:1080px;margin:0 auto;padding:28px 18px 56px}
+
+/* Header */
+header{padding:18px 0 8px}
+h1{font-family:"Fraunces",Georgia,serif;font-weight:900;font-size:clamp(2.6rem,7vw,4.6rem);line-height:.98;margin:0 0 14px;letter-spacing:-.01em}
+h1 em{font-style:normal;color:var(--accent)}
+.lede{font-size:clamp(1.15rem,2.6vw,1.4rem);max-width:38em;margin:0 0 18px}
+.lede strong{color:var(--accent)}
+.promises{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 6px;padding:0;list-style:none}
+.promises li{background:var(--surface);border:1.5px solid var(--line);border-radius:999px;padding:10px 18px;font-weight:700;font-size:1rem}
+.promises li span{color:var(--accent);margin-right:6px}
+
+/* Hub grid */
+.hub-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin:34px 0 16px;flex-wrap:wrap}
+.hub-head h2{font-family:"Fraunces",Georgia,serif;font-size:clamp(1.7rem,4vw,2.3rem);margin:0}
+.hub-head p{margin:0;color:var(--muted);font-size:1.02rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.card{background:var(--surface);border:1.5px solid var(--line);border-radius:var(--radius);padding:22px;display:flex;flex-direction:column;gap:10px}
+.card-top{display:flex;align-items:center;gap:14px}
+.num{flex:0 0 auto;width:52px;height:52px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:700;font-size:1.35rem}
+.card:nth-child(3n+2) .num{background:var(--gold);color:#fff}
+@media (prefers-color-scheme: dark){ .card:nth-child(3n+2) .num{color:#241a02} }
+.card:nth-child(3n) .num{background:var(--blue);color:#fff}
+.card h3{margin:0;font-size:1.42rem;line-height:1.15}
+.card p{margin:0;color:var(--muted);flex:1}
+.trains{font-size:.95rem;font-weight:700;color:var(--ink)}
+.trains span{color:var(--accent)}
+.play-btn{margin-top:6px;background:var(--accent);color:var(--accent-ink);border:none;border-radius:14px;padding:14px 20px;font-weight:700;font-size:1.15rem;width:100%}
+.play-btn:focus-visible,.btn:focus-visible,.tile:focus-visible,.opt:focus-visible,.pad:focus-visible{outline:4px solid var(--gold);outline-offset:2px}
+.play-btn:active{transform:scale(.98)}
+.game-link{margin-top:2px}
+.game-link label{display:block;font-size:.92rem;font-weight:700;color:var(--muted);margin-bottom:6px}
+.game-link input{width:100%;font:inherit;font-size:1rem;font-weight:700;color:var(--accent);background:var(--accent-soft);border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;min-height:48px}
+.send-note{background:var(--gold-soft);border-radius:16px;padding:16px 20px;margin:0 0 18px;font-size:1.05rem}
+.send-note strong{color:var(--ink)}
+
+/* Stage */
+.stage{margin-top:36px;background:var(--surface);border:2px solid var(--accent);border-radius:26px;padding:26px 22px 30px;display:none}
+.stage.open{display:block}
+.stage-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
+.stage h2{font-family:"Fraunces",Georgia,serif;font-size:clamp(1.8rem,4.5vw,2.5rem);margin:0}
+.stage .how{font-size:1.15rem;background:var(--accent-soft);border-radius:14px;padding:14px 18px;margin:16px 0}
+.feedback{min-height:2.2em;font-size:1.25rem;font-weight:700;margin:14px 0 4px}
+.feedback.good{color:var(--good)}
+.score-line{color:var(--muted);font-weight:700;margin:4px 0 10px}
+.btn{background:var(--surface2);color:var(--ink);border:2px solid var(--line);border-radius:14px;padding:12px 22px;font-weight:700;font-size:1.08rem}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}
+.btn-row .btn{flex:1;min-width:150px}
+
+/* Generic game elements */
+.tiles{display:grid;gap:12px;margin:10px 0}
+.tiles.c3{grid-template-columns:repeat(3,1fr)}
+.tiles.c4{grid-template-columns:repeat(4,1fr)}
+.tile{background:var(--surface2);border:2.5px solid var(--line);border-radius:18px;min-height:84px;font-size:2rem;font-weight:700;color:var(--ink);display:grid;place-items:center;padding:10px;text-align:center}
+.tile.small-txt{font-size:1.3rem}
+.tile.done{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.tile.wrong{background:var(--warm-soft);border-color:var(--warm)}
+.tile:disabled{opacity:1;cursor:default}
+.memcard{background:var(--accent);border:none;border-radius:18px;min-height:96px;font-size:2.1rem;font-weight:700;color:transparent;display:grid;place-items:center;padding:8px}
+.memcard.face{background:var(--gold-soft);color:var(--ink);border:2.5px solid var(--gold)}
+.memcard.matched{background:var(--accent-soft);color:var(--accent);border:2.5px solid var(--accent)}
+.big-show{font-size:clamp(2rem,8vw,3.4rem);font-weight:700;text-align:center;padding:28px 12px;background:var(--surface2);border-radius:18px;margin:12px 0;letter-spacing:.04em;line-height:1.25}
+.big-show .word{display:inline-block;margin:0 .35em}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:10px 0}
+.opt{background:var(--surface2);border:2.5px solid var(--line);border-radius:16px;padding:16px;font-weight:700;font-size:1.25rem;color:var(--ink);min-height:64px}
+.opt.picked{background:var(--blue-soft);border-color:var(--blue)}
+.opt.right{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.opt.missed{background:var(--warm-soft);border-color:var(--warm)}
+.pads{display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:440px;margin:12px auto}
+.pad{border:none;border-radius:20px;min-height:118px;font-size:1.3rem;font-weight:700;color:#fff}
+.pad[data-c="red"]{background:#c23b2a}.pad[data-c="blue"]{background:#2456a6}
+.pad[data-c="yellow"]{background:#d99a06;color:#241a02}.pad[data-c="green"]{background:#1d7a4f}
+.pad.lit{filter:brightness(1.65);transform:scale(1.04)}
+.pad{transition:filter .15s,transform .15s}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:340px;margin:12px auto}
+.keypad .tile{min-height:70px}
+.progress-dots{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.progress-dots i{width:20px;height:20px;border-radius:50%;background:var(--surface2);border:2px solid var(--line)}
+.progress-dots i.on{background:var(--accent);border-color:var(--accent)}
+.pattern-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:14px 0}
+.p-chip{min-width:76px;min-height:76px;border-radius:16px;display:grid;place-items:center;font-weight:700;font-size:1.2rem;padding:8px;border:2.5px solid var(--line);background:var(--surface2)}
+.p-chip.q{background:var(--gold-soft);border-color:var(--gold);font-size:1.8rem}
+footer{margin-top:44px;color:var(--muted);font-size:1.02rem;border-top:1.5px solid var(--line);padding-top:18px}
+footer strong{color:var(--ink)}
+@media (max-width:560px){
+  .tiles.c4{grid-template-columns:repeat(3,1fr)}
+  .tile{min-height:74px;font-size:1.7rem}
+  .stage{padding:20px 14px 24px}
+}
+
+/* ---------- Charm ---------- */
+.charm-view{display:none}
+html[data-hatch-target="charm"]{color-scheme:dark only}
+html[data-hatch-target="charm"] body{background:#000}
+html[data-hatch-target="charm"] .wrap{display:none}
+html[data-hatch-target="charm"] .charm-view{
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  position:fixed;left:50%;top:50%;width:480px;height:480px;background:#0f1714;color:#edf5f1;
+  padding:70px 48px 24px;touch-action:manipulation;user-select:none;-webkit-user-select:none;text-align:center;
+}
+.charm-view h2{font-family:"Fraunces",Georgia,serif;font-size:30px;margin:0 0 2px;line-height:1.1}
+.charm-view p{font-size:18px;margin:0 0 8px;color:#a9bcb3}
+.charm-view .c-feedback{font-size:20px;font-weight:700;min-height:28px;margin-bottom:10px;color:#3ec9a7}
+.charm-grid{display:grid;grid-template-columns:repeat(3,92px);gap:10px}
+.charm-grid button{width:92px;height:78px;border-radius:16px;border:none;background:#223129;color:#edf5f1;font-size:34px;font-weight:700}
+.charm-grid button.done{background:#0c6656;color:#fff}
+.charm-again{margin-top:14px;background:#3ec9a7;color:#07231b;border:none;border-radius:14px;padding:12px 34px;font-size:20px;font-weight:700;min-height:52px}
+</style>
+</head>
+<body>
+<main class="wrap" id="app">
+
+  <header>
+    <h1>Ten memory games,<br><em>one at a time.</em></h1>
+    <p class="lede">Made for <strong>Art</strong> — and for anyone whose memory needs a gentle workout. These are the same kind of games as <strong>Memory Match</strong>, <strong>Number Slide</strong>, and <strong>Tower of Hanoi</strong>: big buttons, plain words, and all the time in the world.</p>
+    <ul class="promises">
+      <li><span>✓</span> No timers</li>
+      <li><span>✓</span> No losing</li>
+      <li><span>✓</span> Big, clear buttons</li>
+      <li><span>✓</span> Play again as often as you like</li>
+    </ul>
+  </header>
+
+  <div class="hub-head">
+    <h2>Pick a game</h2>
+    <p>Tap <strong>Play</strong> — the game opens right below the list.</p>
+  </div>
+
+  <p class="send-note"><strong>Sending one game to somebody?</strong> Every game below has its own <strong>link ending</strong>. Add that ending to the end of this page's address and send the whole thing — it opens that one game straight away. For example, this page's address with <strong>#game=words</strong> on the end goes right to Remember the Words.</p>
+
+  <section class="grid" id="hub" aria-label="All ten games"></section>
+
+  <section class="stage" id="stage" aria-live="polite">
+    <div class="stage-head">
+      <h2 id="stage-title">Game</h2>
+      <button class="btn" id="btn-close" type="button">✕ Close game</button>
+    </div>
+    <p class="how" id="stage-how"></p>
+    <div class="score-line" id="stage-score"></div>
+    <div id="stage-body"></div>
+    <p class="feedback" id="stage-feedback" role="status"></p>
+    <div class="btn-row">
+      <button class="btn primary" id="btn-again" type="button">↻ Play again</button>
+      <button class="btn" id="btn-all" type="button">All games ↑</button>
+    </div>
+  </section>
+
+  <footer>
+    <p><strong>A good way to play:</strong> one or two games a day is plenty. If a game feels hard, play an easier one — they all help. Come back tomorrow and the same game will feel a little easier. That's the memory getting stronger.</p>
+    <p>Stuck? Every game tells you the next step in plain words at the top of its box. There is never a wrong time to press <strong>Play again</strong>.</p>
+  </footer>
+</main>
+
+<!-- Charm view: just In Order, sized for the 480×480 screen -->
+<section class="charm-view" id="charm" aria-label="In Order game">
+  <h2>In Order</h2>
+  <p>Tap the numbers: 1, 2, 3…</p>
+  <div class="c-feedback" id="c-feedback">Find the 1</div>
+  <div class="charm-grid" id="c-grid"></div>
+  <button class="charm-again" id="c-again" type="button" style="display:none">Play again</button>
+</section>
+
+<script>
+"use strict";
+/* ---------- helpers ---------- */
+function shuffle(a){ a=a.slice(); for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+function pick(a){ return a[Math.floor(Math.random()*a.length)]; }
+function el(tag, cls, text){ var d=document.createElement(tag); if(cls) d.className=cls; if(text!=null) d.textContent=text; return d; }
+
+var stage=document.getElementById('stage'),
+    stageTitle=document.getElementById('stage-title'),
+    stageHow=document.getElementById('stage-how'),
+    stageScore=document.getElementById('stage-score'),
+    stageBody=document.getElementById('stage-body'),
+    stageFb=document.getElementById('stage-feedback'),
+    current=null;
+
+function say(msg, good){ stageFb.textContent=msg||''; stageFb.className='feedback'+(good?' good':''); }
+function setScore(t){ stageScore.textContent=t||''; }
+function openGame(id){
+  var g=GAMES[id]; current=g;
+  try{
+    var params=new URLSearchParams(location.hash.slice(1));
+    params.set('game', id);
+    history.replaceState(null,'','#'+params.toString());
+  }catch(e){}
+  stageTitle.textContent=g.num+'. '+g.name;
+  stageHow.textContent=g.how;
+  stage.classList.add('open');
+  g.start();
+  stage.scrollIntoView({behavior:'smooth', block:'start'});
+}
+document.getElementById('btn-again').addEventListener('click', function(){ if(current) current.start(); });
+document.getElementById('btn-all').addEventListener('click', function(){ document.getElementById('hub').scrollIntoView({behavior:'smooth'}); });
+document.getElementById('btn-close').addEventListener('click', function(){ stage.classList.remove('open'); document.getElementById('hub').scrollIntoView({behavior:'smooth'}); });
+
+/* ---------- the ten games ---------- */
+var GAMES = {};
+
+/* 1 — IN ORDER */
+GAMES.inorder = {
+  num:1, name:'In Order', level:9,
+  trains:'Counting & order', diff:'Easy to start',
+  blurb:'Number tiles are shuffled. Tap them in counting order — 1, 2, 3 — all the way to the end.',
+  how:'Tap the tiles in counting order, starting with 1. When you finish 1 to 9, try 1 to 12.',
+  start:function(){
+    var g=this; stageBody.innerHTML=''; say(''); 
+    var next=1, total=g.level;
+    setScore('Find the '+next+'  ·  Tiles 1 to '+total);
+    var dots=el('div','progress-dots'); for(var i=0;i<total;i++) dots.appendChild(el('i'));
+    stageBody.appendChild(dots);
+    var grid=el('div','tiles '+(total>9?'c4':'c3'));
+    shuffle(Array.from({length:total},function(_,i){return i+1})).forEach(function(n){
+      var b=el('button','tile',String(n)); b.type='button';
+      b.addEventListener('click', function(){
+        if(b.classList.contains('done')) return;
+        if(n===next){
+          b.classList.add('done'); dots.children[next-1].classList.add('on'); next++;
+          if(next>total){
+            setScore('Finished — 1 to '+total+'!');
+            say(total===9 ? 'You did it! Every number in order. Press “Try 1 to 12” below for a bigger game, or Play again.' : 'Wonderful — all the way to 12! That is the whole game, done.', true);
+            var row=el('div','btn-row');
+            if(total===9){ var up=el('button','btn primary','Try 1 to 12 →'); up.type='button'; up.addEventListener('click',function(){ g.level=12; g.start(); }); row.appendChild(up); }
+            else { var dn=el('button','btn primary','Back to 1 to 9'); dn.type='button'; dn.addEventListener('click',function(){ g.level=9; g.start(); }); row.appendChild(dn); }
+            stageBody.appendChild(row);
+          } else { setScore('Good. Now find the '+next); say(''); }
+        } else {
+          b.classList.add('wrong'); setTimeout(function(){ b.classList.remove('wrong'); },450);
+          say('Not yet — the next number is '+next+'. Look for the '+next+'.');
+        }
+      });
+      grid.appendChild(b);
+    });
+    stageBody.appendChild(grid);
+  }
+};
+
+/* 2 — MEMORY MATCH */
+GAMES.match = {
+  num:2, name:'Memory Match', trains:'Remembering places', diff:'Easy to start',
+  blurb:'Twelve cards, face down. Turn two over and find the six matching pairs.',
+  how:'Tap a card to turn it over. Tap a second card. If they match, they stay. Find all six pairs.',
+  start:function(){
+    stageBody.innerHTML=''; say(''); var found=0, first=null, lock=false, tries=0;
+    setScore('Pairs found: 0 of 6');
+    var faces=['☀ Sun','☾ Moon','★ Star','♥ Heart','♣ Tree','⌂ House'];
+    var deck=shuffle(faces.concat(faces));
+    var grid=el('div','tiles c4');
+    deck.forEach(function(f){
+      var b=el('button','memcard','?'); b.type='button'; b.dataset.face=f;
+      b.addEventListener('click', function(){
+        if(lock || b.classList.contains('face') || b.classList.contains('matched')) return;
+        b.textContent=f; b.classList.add('face');
+        if(!first){ first=b; return; }
+        tries++;
+        if(first.dataset.face===f){
+          first.classList.remove('face'); b.classList.remove('face');
+          first.classList.add('matched'); b.classList.add('matched');
+          found++; first=null;
+          setScore('Pairs found: '+found+' of 6  ·  Turns taken: '+tries);
+          if(found===6) say('All six pairs found in '+tries+' turns. Beautifully done!', true);
+          else say('A match! '+(6-found)+' pair'+(6-found===1?'':'s')+' to go.', true);
+        } else {
+          lock=true; say('Not a pair — try to remember where those two are.');
+          var a=first; first=null;
+          setTimeout(function(){ a.textContent='?'; b.textContent='?'; a.classList.remove('face'); b.classList.remove('face'); lock=false; }, 1100);
+        }
+      });
+      grid.appendChild(b);
+    });
+    stageBody.appendChild(grid);
+  }
+};
+
+/* 3 — REMEMBER THE WORDS */
+GAMES.words = {
+  num:3, name:'Remember the Words', trains:'Remembering words', diff:'Easy to start',
+  blurb:'Three words appear. Study them, hide them, then pick the same three words out of six.',
+  how:'Read the three words and say them out loud. Press “Hide the words”, then tap the three you saw.',
+  start:function(){
+    stageBody.innerHTML=''; say('');
+    var pool=['Apple','Chair','River','Garden','Window','Puppy','Bridge','Candle','Basket','Meadow','Button','Harbour','Pillow','Market','Forest','Kettle'];
+    var targets=shuffle(pool).slice(0,3);
+    var show=el('div','big-show');
+    targets.forEach(function(w){ show.appendChild(el('span','word',w)); });
+    stageBody.appendChild(show);
+    setScore('Take your time. Say each word out loud — that helps it stick.');
+    var hide=el('button','btn primary','I’ve got them — hide the words'); hide.type='button';
+    var row=el('div','btn-row'); row.appendChild(hide); stageBody.appendChild(row);
+    hide.addEventListener('click', function(){
+      stageBody.innerHTML='';
+      setScore('Tap the 3 words you saw. Tapped: 0 of 3');
+      var picked=[];
+      var opts=el('div','opts');
+      shuffle(targets.concat(shuffle(pool.filter(function(w){return targets.indexOf(w)<0})).slice(0,3))).forEach(function(w){
+        var b=el('button','opt',w); b.type='button';
+        b.addEventListener('click', function(){
+          if(b.classList.contains('picked')||b.disabled) return;
+          b.classList.add('picked'); picked.push(w);
+          setScore('Tap the 3 words you saw. Tapped: '+picked.length+' of 3');
+          if(picked.length===3){
+            var right=picked.filter(function(x){return targets.indexOf(x)>=0}).length;
+            opts.querySelectorAll('.opt').forEach(function(o){
+              o.disabled=true;
+              if(targets.indexOf(o.textContent)>=0) o.classList.add('right');
+              else if(o.classList.contains('picked')) o.classList.add('missed');
+            });
+            if(right===3) say('All three words — perfect recall!', true);
+            else say('You found '+right+' of the 3. The words were: '+targets.join(', ')+'. Press Play again and have another go.', right>0);
+          }
+        });
+        opts.appendChild(b);
+      });
+      stageBody.appendChild(opts);
+    });
+  }
+};
+
+/* 4 — COLOUR SEQUENCE */
+GAMES.colours = {
+  num:4, name:'Colour Sequence', trains:'Watching & repeating', diff:'A little harder',
+  blurb:'Colours light up one by one. Watch closely, then tap them back in the same order.',
+  how:'Press “Show me”, watch the colours light up, then tap the pads in the same order.',
+  start:function(){
+    stageBody.innerHTML=''; say('');
+    var seq=[], len=2, entering=false, pos=0;
+    var pads=el('div','pads');
+    ['red','blue','yellow','green'].forEach(function(c){
+      var b=el('button','pad',c.charAt(0).toUpperCase()+c.slice(1)); b.type='button'; b.dataset.c=c;
+      b.addEventListener('click', function(){
+        if(!entering) return;
+        flash(b);
+        if(c===seq[pos]){
+          pos++;
+          if(pos===seq.length){ entering=false; len++; say('Exactly right! Next round has '+len+' colours. Press “Show me” when you’re ready.', true); setScore('Rounds done well. Next: '+len+' colours in a row.'); showBtn.style.display=''; }
+          else say('');
+        } else {
+          entering=false;
+          say('That colour comes later. The order was: '+seq.join(', ')+'. Press “Show me” to watch it again — same order.', false);
+          showBtn.textContent='Watch it again'; showBtn.style.display='';
+        }
+      });
+      pads.appendChild(b);
+    });
+    stageBody.appendChild(pads);
+    var showBtn=el('button','btn primary','Show me'); showBtn.type='button';
+    var row=el('div','btn-row'); row.appendChild(showBtn); stageBody.appendChild(row);
+    setScore('First round: 2 colours. It grows by one each time you get it right.');
+    function flash(b){ b.classList.add('lit'); setTimeout(function(){ b.classList.remove('lit'); },420); }
+    showBtn.addEventListener('click', function(){
+      if(seq.length!==len) seq=Array.from({length:len},function(){ return pick(['red','blue','yellow','green']); });
+      showBtn.style.display='none'; pos=0; say('Watch…');
+      var i=0;
+      var timer=setInterval(function(){
+        if(i>=seq.length){ clearInterval(timer); entering=true; say('Your turn — tap the colours in the same order.'); return; }
+        var pad=pads.querySelector('[data-c="'+seq[i]+'"]'); flash(pad); i++;
+      }, 650);
+    });
+  }
+};
+
+/* 5 — ODD ONE OUT */
+GAMES.odd = {
+  num:5, name:'Odd One Out', trains:'Noticing details', diff:'Easy to start',
+  blurb:'Nine tiles look almost the same — but one is different. Find the odd one out.',
+  how:'Look at all nine tiles. Tap the one that is different from the rest.',
+  start:function(){
+    stageBody.innerHTML=''; say(''); var round=1, score=0;
+    setScore('Round 1');
+    var sets=[['●','◆'],['Cat','Cats'],['☀','☼'],['111','11I'],['Dog','Bog'],['▲','▼'],['Yes','Yse'],['888','808'],['Tree','Free'],['OOO','O0O']];
+    var s=sets[(round-1)%sets.length];
+    var oddAt=Math.floor(Math.random()*9);
+    var grid=el('div','tiles c3');
+    for(var i=0;i<9;i++){
+      (function(idx){
+        var b=el('button','tile small-txt', idx===oddAt?s[1]:s[0]); b.type='button';
+        b.addEventListener('click', function(){
+          if(idx===oddAt){
+            b.classList.add('done'); score++;
+            say('That’s the one! Press “Next round” for another set.', true);
+            grid.querySelectorAll('.tile').forEach(function(t){ t.disabled=true; });
+            round++; setScore('Found it! Rounds solved: '+score);
+            var nxt=el('button','btn primary','Next round →'); nxt.type='button';
+            nxt.addEventListener('click', function(){ GAMES.odd.startKeep(round, score); });
+            var row=el('div','btn-row'); row.appendChild(nxt); stageBody.appendChild(row);
+          } else {
+            b.classList.add('wrong'); setTimeout(function(){ b.classList.remove('wrong'); },450);
+            say('That one matches the others. Keep looking — one tile is different.');
+          }
+        });
+        grid.appendChild(b);
+      })(i);
+    }
+    stageBody.appendChild(grid);
+    this._round=round; this._score=score;
+  },
+  startKeep:function(round, score){
+    this.start(); /* fresh random set of tiles */
+  }
+};
+
+/* 6 — NUMBER MEMORY */
+GAMES.nummem = {
+  num:6, name:'Number Memory', trains:'Holding numbers in mind', diff:'A little harder',
+  blurb:'A number appears. Study it, hide it, then tap the digits back in order on the keypad.',
+  how:'Look at the number. Press “Hide it”, then tap its digits one by one, in order.',
+  start:function(){
+    stageBody.innerHTML=''; say('');
+    var digits = this._len||3;
+    var num=''; for(var i=0;i<digits;i++) num+=Math.floor(Math.random()*10);
+    var show=el('div','big-show',num); stageBody.appendChild(show);
+    setScore('A '+digits+'-digit number. Say it out loud, twice — that helps.');
+    var hide=el('button','btn primary','I’ve got it — hide it'); hide.type='button';
+    var row=el('div','btn-row'); row.appendChild(hide); stageBody.appendChild(row);
+    var self=this;
+    hide.addEventListener('click', function(){
+      stageBody.innerHTML='';
+      var entered='';
+      var disp=el('div','big-show','_ '.repeat(digits).trim()); stageBody.appendChild(disp);
+      setScore('Tap the digits in order.');
+      var pad=el('div','keypad');
+      [1,2,3,4,5,6,7,8,9,0].forEach(function(d){
+        var b=el('button','tile',String(d)); b.type='button';
+        b.addEventListener('click', function(){
+          if(entered.length>=digits) return;
+          entered+=d;
+          disp.textContent=entered.split('').join(' ')+' _'.repeat(digits-entered.length);
+          if(entered.length===digits){
+            if(entered===num){
+              self._len=Math.min(5,digits+1);
+              say('Exactly right — the number was '+num+'! Next time it will have '+self._len+' digits. Press Play again.', true);
+            } else {
+              say('Close. The number was '+num+' and you tapped '+entered+'. Press Play again and try once more.', false);
+            }
+          }
+        });
+        pad.appendChild(b);
+      });
+      stageBody.appendChild(pad);
+      var undo=el('button','btn','⌫ Take back last digit'); undo.type='button';
+      undo.addEventListener('click', function(){ entered=entered.slice(0,-1); disp.textContent=(entered.split('').join(' ')||'')+' _'.repeat(digits-entered.length); });
+      var r2=el('div','btn-row'); r2.appendChild(undo); stageBody.appendChild(r2);
+    });
+  }
+};
+
+/* 7 — FINISH THE PATTERN */
+GAMES.pattern = {
+  num:7, name:'Finish the Pattern', trains:'Seeing patterns', diff:'Easy to start',
+  blurb:'A pattern of colours and shapes repeats — red, blue, red, blue… What comes next?',
+  how:'Look at the row. Work out what repeats, then tap what should come next.',
+  start:function(){
+    stageBody.innerHTML=''; say(''); setScore('What comes next in the row?');
+    var pats=[
+      {seq:['Red','Blue','Red','Blue'], ans:'Red', opts:['Red','Blue','Green']},
+      {seq:['★','★','●','★','★'], ans:'●', opts:['★','●','▲']},
+      {seq:['Cat','Dog','Cat','Dog'], ans:'Cat', opts:['Cat','Dog','Bird']},
+      {seq:['1','2','3','1','2'], ans:'3', opts:['1','2','3']},
+      {seq:['Sun','Moon','Sun','Moon'], ans:'Sun', opts:['Sun','Moon','Star']},
+      {seq:['▲','●','▲','●'], ans:'▲', opts:['▲','●','■']}
+    ];
+    var p=pick(pats);
+    var rowEl=el('div','pattern-row');
+    p.seq.forEach(function(x){ rowEl.appendChild(el('div','p-chip',x)); });
+    rowEl.appendChild(el('div','p-chip q','?'));
+    stageBody.appendChild(rowEl);
+    var opts=el('div','opts');
+    shuffle(p.opts).forEach(function(o){
+      var b=el('button','opt',o); b.type='button';
+      b.addEventListener('click', function(){
+        if(o===p.ans){ b.classList.add('right'); say('That’s it — the pattern is '+p.seq.concat([p.ans]).join(', ')+'. Press Play again for a new pattern.', true); opts.querySelectorAll('.opt').forEach(function(x){x.disabled=true;}); }
+        else { b.classList.add('missed'); say('Not that one. Look at the row again — what keeps repeating?'); }
+      });
+      opts.appendChild(b);
+    });
+    stageBody.appendChild(opts);
+  }
+};
+
+/* 8 — WHAT CHANGED? */
+GAMES.changed = {
+  num:8, name:'What Changed?', trains:'Noticing changes', diff:'A little harder',
+  blurb:'Four things on a shelf. Study them — then one changes. Can you spot which one?',
+  how:'Study the four things. Press “I’m ready”, look again, and tap the one that changed.',
+  start:function(){
+    stageBody.innerHTML=''; say('');
+    var items=shuffle(['Apple','Book','Cup','Key','Hat','Clock','Flower','Spoon','Ball','Lamp']).slice(0,4);
+    var shelf=el('div','tiles c4');
+    items.forEach(function(w){ shelf.appendChild(el('div','tile small-txt',w)); });
+    stageBody.appendChild(shelf);
+    setScore('Study all four. Say them out loud in order.');
+    var ready=el('button','btn primary','I’m ready'); ready.type='button';
+    var row=el('div','btn-row'); row.appendChild(ready); stageBody.appendChild(row);
+    ready.addEventListener('click', function(){
+      var idx=Math.floor(Math.random()*4);
+      var replacements=['Pencil','Orange','Glove','Bell','Rock','Plate','Sock','Brush'];
+      var nw=pick(replacements.filter(function(w){return items.indexOf(w)<0}));
+      var after=items.slice(); after[idx]=nw;
+      stageBody.innerHTML='';
+      setScore('One thing changed. Tap the one that is different now.');
+      var shelf2=el('div','tiles c4');
+      after.forEach(function(w,i){
+        var b=el('button','tile small-txt',w); b.type='button';
+        b.addEventListener('click', function(){
+          if(i===idx){ b.classList.add('done'); say('You spotted it! The '+items[idx]+' became a '+nw+'. Sharp eyes.', true); shelf2.querySelectorAll('.tile').forEach(function(t){t.disabled=true;}); }
+          else { b.classList.add('wrong'); setTimeout(function(){b.classList.remove('wrong');},450); say('That one was there before. One of the four is new — which one don’t you remember seeing?'); }
+        });
+        shelf2.appendChild(b);
+      });
+      stageBody.appendChild(shelf2);
+    });
+  }
+};
+
+/* 9 — SORT IT */
+GAMES.sortit = {
+  num:9, name:'Sort It', trains:'Thinking in groups', diff:'Easy to start',
+  blurb:'One word at a time: is it an animal, or something you eat? Tap the right answer.',
+  how:'A word appears. Tap “Animal” or “Food” — whichever it belongs to. Eight words per round.',
+  start:function(){
+    stageBody.innerHTML=''; say('');
+    var animals=['Dog','Horse','Duck','Bear','Frog','Lion','Mouse','Eagle'];
+    var foods=['Bread','Cheese','Apple','Soup','Cake','Carrot','Egg','Rice'];
+    var deck=shuffle(animals.map(function(w){return{w:w,c:'Animal'}}).concat(foods.map(function(w){return{w:w,c:'Food'}}))).slice(0,8);
+    var i=0, right=0;
+    var show=el('div','big-show'); stageBody.appendChild(show);
+    var opts=el('div','opts');
+    var bA=el('button','opt','Animal'); bA.type='button';
+    var bF=el('button','opt','Food'); bF.type='button';
+    opts.appendChild(bA); opts.appendChild(bF); stageBody.appendChild(opts);
+    function next(){
+      if(i>=deck.length){ show.textContent='Round done!'; setScore(''); say('You sorted '+right+' of 8 correctly. Press Play again for a new round.', true); bA.disabled=true; bF.disabled=true; return; }
+      show.textContent=deck[i].w;
+      setScore('Word '+(i+1)+' of 8  ·  Correct so far: '+right);
+    }
+    function answer(c){
+      if(deck[i].c===c){ right++; say('Right — '+deck[i].w+' is '+(c==='Animal'?'an animal':'a food')+'.', true); }
+      else say(deck[i].w+' is '+(deck[i].c==='Animal'?'an animal':'a food')+'. No harm done — here’s the next one.');
+      i++; setTimeout(next, 650);
+    }
+    bA.addEventListener('click', function(){ answer('Animal'); });
+    bF.addEventListener('click', function(){ answer('Food'); });
+    next();
+  }
+};
+
+/* 10 — OPPOSITES */
+GAMES.opposites = {
+  num:10, name:'Opposites', trains:'Words & meanings', diff:'Easy to start',
+  blurb:'Hot goes with Cold. Day goes with Night. Match each word to its opposite.',
+  how:'Tap a word on the left, then tap its opposite on the right. Match all five pairs.',
+  start:function(){
+    stageBody.innerHTML=''; say('');
+    var all=[['Hot','Cold'],['Day','Night'],['Big','Small'],['Up','Down'],['Fast','Slow'],['Open','Closed'],['Happy','Sad'],['Wet','Dry'],['Young','Old'],['Loud','Quiet']];
+    var pairs=shuffle(all).slice(0,5);
+    var matched=0, leftSel=null;
+    setScore('Pairs matched: 0 of 5');
+    var wrap=el('div'); wrap.style.display='grid'; wrap.style.gridTemplateColumns='1fr 1fr'; wrap.style.gap='14px';
+    var leftCol=el('div','opts'); leftCol.style.gridTemplateColumns='1fr';
+    var rightCol=el('div','opts'); rightCol.style.gridTemplateColumns='1fr';
+    var rights={};
+    pairs.forEach(function(p){ rights[p[1]]=p[0]; });
+    shuffle(pairs.map(function(p){return p[0]})).forEach(function(w){
+      var b=el('button','opt',w); b.type='button'; b.dataset.word=w;
+      b.addEventListener('click', function(){
+        if(b.classList.contains('right')) return;
+        leftCol.querySelectorAll('.opt').forEach(function(x){ x.classList.remove('picked'); });
+        b.classList.add('picked'); leftSel=b;
+        say('Now tap the opposite of '+w+'.');
+      });
+      leftCol.appendChild(b);
+    });
+    shuffle(pairs.map(function(p){return p[1]})).forEach(function(w){
+      var b=el('button','opt',w); b.type='button';
+      b.addEventListener('click', function(){
+        if(b.classList.contains('right')) return;
+        if(!leftSel){ say('First tap a word on the left, then its opposite.'); return; }
+        if(rights[w]===leftSel.dataset.word){
+          b.classList.add('right'); leftSel.classList.add('right'); leftSel.classList.remove('picked');
+          b.disabled=true; leftSel.disabled=true; leftSel=null; matched++;
+          setScore('Pairs matched: '+matched+' of 5');
+          if(matched===5) say('All five opposites matched. Well done!', true);
+          else say('That’s a pair! '+(5-matched)+' to go.', true);
+        } else {
+          b.classList.add('missed'); setTimeout(function(){ b.classList.remove('missed'); },500);
+          say(w+' is not the opposite of '+leftSel.dataset.word+'. Try another.');
+        }
+      });
+      rightCol.appendChild(b);
+    });
+    wrap.appendChild(leftCol); wrap.appendChild(rightCol);
+    stageBody.appendChild(wrap);
+  }
+};
+
+/* ---------- build the hub ---------- */
+var hub=document.getElementById('hub');
+Object.keys(GAMES).forEach(function(id){
+  var g=GAMES[id];
+  var card=el('article','card');
+  var top=el('div','card-top');
+  top.appendChild(el('div','num',String(g.num)));
+  top.appendChild(el('h3',null,g.name));
+  card.appendChild(top);
+  card.appendChild(el('p',null,g.blurb));
+  var tr=el('div','trains'); tr.innerHTML='Good for: <span></span>';
+  tr.querySelector('span').textContent=g.trains+'  ·  '+g.diff;
+  card.appendChild(tr);
+  var btn=el('button','play-btn','Play '+g.name); btn.type='button';
+  btn.addEventListener('click', function(){ openGame(id); });
+  card.appendChild(btn);
+  var gl=el('div','game-link');
+  var lab=el('label',null,'This game’s link ending — tap it, copy it, add it to this page’s address:');
+  lab.htmlFor='link-'+id;
+  var inp=document.createElement('input');
+  inp.type='text'; inp.readOnly=true; inp.id='link-'+id; inp.value='#game='+id;
+  inp.setAttribute('aria-label','Link ending for '+g.name);
+  inp.addEventListener('click', function(){ inp.select(); });
+  inp.addEventListener('focus', function(){ inp.select(); });
+  gl.appendChild(lab); gl.appendChild(inp);
+  card.appendChild(gl);
+  hub.appendChild(card);
+});
+
+/* Deep link: #game=words (etc.) opens that game straight away */
+(function(){
+  try{
+    var params=new URLSearchParams(location.hash.slice(1));
+    var gid=params.get('game');
+    if(gid && GAMES[gid]) openGame(gid);
+  }catch(e){}
+})();
+
+/* ---------- Charm: In Order 1–9 ---------- */
+(function(){
+  var grid=document.getElementById('c-grid'), fb=document.getElementById('c-feedback'), again=document.getElementById('c-again');
+  if(!grid) return;
+  var next=1;
+  function build(){
+    next=1; fb.textContent='Find the 1'; again.style.display='none'; grid.style.display=''; grid.innerHTML='';
+    shuffle([1,2,3,4,5,6,7,8,9]).forEach(function(n){
+      var b=document.createElement('button'); b.type='button'; b.textContent=n;
+      b.addEventListener('click', function(){
+        if(b.classList.contains('done')) return;
+        if(n===next){ b.classList.add('done'); next++; fb.textContent = next>9 ? 'You did it! All in order.' : 'Good — now the '+next; if(next>9){ grid.style.display='none'; again.style.display=''; } }
+        else fb.textContent='Next is the '+next;
+      });
+      grid.appendChild(b);
+    });
+    /* scale the 480 frame to the screen */
+    var s=Math.min(window.innerWidth, window.innerHeight)/480;
+    document.getElementById('charm').style.transform='translate(-50%,-50%) scale('+s+')';
+  }
+  again.addEventListener('click', build);
+  window.addEventListener('resize', function(){
+    var s=Math.min(window.innerWidth, window.innerHeight)/480;
+    document.getElementById('charm').style.transform='translate(-50%,-50%) scale('+s+')';
+  });
+  document.addEventListener('contextmenu', function(e){ if(document.documentElement.dataset.hatchTarget==='charm') e.preventDefault(); });
+  build();
+})();
+</script>
+</body>
+</html>
