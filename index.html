@@ -8,36 +8,40 @@
   body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; margin: 0; padding: 16px; background: #fdfdf8; color: #1a1a1a; }
   h1 { font-size: 34px; text-align: center; margin: 12px 0 4px; }
   p.sub { font-size: 20px; text-align: center; color: #444; margin: 0 0 20px; }
-  a.game { display: block; font-size: 26px; font-weight: 600; text-decoration: none; color: #14467c;
+  a.game { display: flex; align-items: center; font-size: 26px; font-weight: 600; text-decoration: none; color: #14467c;
            background: #eaf2fb; border: 2px solid #14467c; border-radius: 14px;
-           padding: 20px 18px; margin: 0 auto 14px; max-width: 560px; text-align: center; }
+           padding: 14px 18px; margin: 0 auto 14px; max-width: 560px; text-align: left; }
   a.game:active { background: #cfe2f7; }
+  .tile { flex: none; width: 64px; height: 64px; border-radius: 14px; margin-right: 16px;
+          display: flex; align-items: center; justify-content: center;
+          font-size: 40px; line-height: 1; }
+  .tile.small { font-size: 27px; }
 </style>
 </head>
 <body>
 <h1>Memory Games</h1>
 <p class="sub">Tap a game to play.</p>
 
-<a class="game" href="color-echo.html">Color Echo</a>
-<a class="game" href="count-the-stars.html">Count the Stars</a>
-<a class="game" href="find-the-twins.html">Find the Twins</a>
-<a class="game" href="finish-the-pattern.html">Finish the Pattern</a>
-<a class="game" href="in-order.html">In Order</a>
-<a class="game" href="memory-match.html">Memory Match</a>
-<a class="game" href="memory-true-or-false.html">Memory True or False</a>
-<a class="game" href="missing-number.html">Missing Number</a>
-<a class="game" href="number-recall.html">Number Recall</a>
-<a class="game" href="number-slide.html">Number Slide</a>
-<a class="game" href="odd-one-out.html">Odd One Out</a>
-<a class="game" href="path-memory.html">Path Memory</a>
-<a class="game" href="picture-grid.html">Picture Grid</a>
-<a class="game" href="picture-order.html">Picture Order</a>
-<a class="game" href="shape-match.html">Shape Match</a>
-<a class="game" href="shopping-list.html">Shopping List</a>
-<a class="game" href="spot-the-change.html">Spot the Change</a>
-<a class="game" href="tower-of-hanoi.html">Tower of Hanoi</a>
-<a class="game" href="word-pairs.html">Word Pairs</a>
-<a class="game" href="word-recall.html">Word Recall</a>
+<a class="game" href="color-echo.html"><span class="tile" style="background:#ffe3ec">🎨</span>Color Echo</a>
+<a class="game" href="count-the-stars.html"><span class="tile" style="background:#fff3b0">⭐</span>Count the Stars</a>
+<a class="game" href="find-the-twins.html"><span class="tile small" style="background:#e2f0d9">🐶🐶</span>Find the Twins</a>
+<a class="game" href="finish-the-pattern.html"><span class="tile" style="background:#dbeafe">🔷</span>Finish the Pattern</a>
+<a class="game" href="in-order.html"><span class="tile" style="background:#ffe8cc">1️⃣</span>In Order</a>
+<a class="game" href="memory-match.html"><span class="tile" style="background:#e7e6fb">🃏</span>Memory Match</a>
+<a class="game" href="memory-true-or-false.html"><span class="tile" style="background:#d9f2e2">✅</span>Memory True or False</a>
+<a class="game" href="missing-number.html"><span class="tile" style="background:#ffe3e3">❓</span>Missing Number</a>
+<a class="game" href="number-recall.html"><span class="tile" style="background:#e0f4f7">🔢</span>Number Recall</a>
+<a class="game" href="number-slide.html"><span class="tile" style="background:#f3e5f5">🧩</span>Number Slide</a>
+<a class="game" href="odd-one-out.html"><span class="tile small" style="background:#ffe8cc">🍎🍐</span>Odd One Out</a>
+<a class="game" href="path-memory.html"><span class="tile" style="background:#e2f0d9">👣</span>Path Memory</a>
+<a class="game" href="picture-grid.html"><span class="tile" style="background:#fde2e4">🖼️</span>Picture Grid</a>
+<a class="game" href="picture-order.html"><span class="tile" style="background:#eaf2fb">📸</span>Picture Order</a>
+<a class="game" href="shape-match.html"><span class="tile" style="background:#fff3b0">🔺</span>Shape Match</a>
+<a class="game" href="shopping-list.html"><span class="tile" style="background:#d9f2e2">🛒</span>Shopping List</a>
+<a class="game" href="spot-the-change.html"><span class="tile" style="background:#e0f4f7">🔍</span>Spot the Change</a>
+<a class="game" href="tower-of-hanoi.html"><span class="tile" style="background:#e7e6fb">🗼</span>Tower of Hanoi</a>
+<a class="game" href="word-pairs.html"><span class="tile" style="background:#ffe3ec">💬</span>Word Pairs</a>
+<a class="game" href="word-recall.html"><span class="tile" style="background:#f3e5f5">📝</span>Word Recall</a>
 
 </body>
 </html>
