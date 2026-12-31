@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finish the Saying</title>
+<style>
+  body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; margin: 0; padding: 16px; background: #fdfdf8; color: #1a1a1a; }
+  .wrap { max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 34px; text-align: center; margin: 10px 0 4px; }
+  p.progress { font-size: 20px; text-align: center; color: #555; margin: 0 0 16px; }
+  .card { background: #fff8e6; border: 3px solid #e0a800; border-radius: 18px; padding: 28px 20px; text-align: center; margin-bottom: 22px; }
+  .saying { font-size: 34px; font-weight: 700; line-height: 1.4; }
+  .blank { color: #c2571b; border-bottom: 4px solid #c2571b; padding: 0 10px; }
+  .choices { display: flex; flex-direction: column; gap: 14px; }
+  button.choice { font-size: 28px; font-weight: 700; padding: 20px; border-radius: 16px; border: 3px solid #14467c; background: #eaf2fb; color: #14467c; cursor: pointer; }
+  button.choice:active { background: #cfe2f7; }
+  button.choice.right { background: #2a9d5f; border-color: #2a9d5f; color: #fff; }
+  .msg { font-size: 24px; text-align: center; min-height: 34px; margin: 18px 0 6px; font-weight: 600; }
+  .praise { color: #2a9d5f; }
+  .gentle { color: #8a6d00; }
+  button.again { display: none; font-size: 26px; font-weight: 700; padding: 18px 30px; border-radius: 16px; border: none; background: #2a9d5f; color: #fff; cursor: pointer; margin: 10px auto 0; }
+</style>
+</head>
+<body>
+<a href="index.html" style="display:block;text-align:center;font-size:24px;font-weight:bold;padding:18px 12px;margin:0 0 14px 0;background:#123140;color:#ffffff;text-decoration:none;">← Back to Games Menu</a>
+<div aria-hidden="true" style="text-align:center;font-size:64px;line-height:1.25;padding:14px 12px;margin:0 0 14px 0;background:#fdf0d5;border-radius:14px;">📜</div>
+<div class="wrap">
+  <h1>Finish the Saying</h1>
+  <p class="progress" id="progress"></p>
+  <div class="card"><div class="saying" id="saying"></div></div>
+  <div class="choices" id="choices"></div>
+  <div class="msg" id="msg"></div>
+  <div style="text-align:center;"><button class="again" id="again">▶ Play Again</button></div>
+</div>
+<script>
+  var SAYINGS = [
+    { text: "A stitch in time saves", answer: "NINE", wrong: ["TEN", "THREAD"] },
+    { text: "Twinkle, twinkle, little", answer: "STAR", wrong: ["MOON", "LIGHT"] },
+    { text: "An apple a day keeps the doctor", answer: "AWAY", wrong: ["BUSY", "HAPPY"] },
+    { text: "Home sweet", answer: "HOME", wrong: ["HOUSE", "HEART"] },
+    { text: "Better late than", answer: "NEVER", wrong: ["EVER", "SOON"] },
+    { text: "Practice makes", answer: "PERFECT", wrong: ["EASY", "FUN"] },
+    { text: "You are my", answer: "SUNSHINE", wrong: ["MOONLIGHT", "RAINBOW"] },
+    { text: "The early bird catches the", answer: "WORM", wrong: ["BUG", "SEED"] },
+    { text: "Count your", answer: "BLESSINGS", wrong: ["PENNIES", "FINGERS"] },
+    { text: "All's well that ends", answer: "WELL", wrong: ["SOON", "HAPPY"] }
+  ];
+  var PRAISE = ["Lovely! 🌟", "That's right! 💛", "You remembered! 🌼", "Wonderful! 🎉", "Exactly right! 🌷"];
+  var order = [], idx = 0, done = 0, locked = false;
+
+  function shuffle(a) {
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  function show() {
+    locked = false;
+    var s = SAYINGS[order[idx]];
+    document.getElementById("progress").textContent = "Saying " + (idx + 1) + " of " + SAYINGS.length;
+    document.getElementById("saying").innerHTML = "“" + s.text + " <span class='blank'>?</span>”";
+    document.getElementById("msg").textContent = "";
+    document.getElementById("msg").className = "msg";
+    var box = document.getElementById("choices");
+    box.innerHTML = "";
+    var opts = shuffle([s.answer].concat(s.wrong));
+    opts.forEach(function (w) {
+      var b = document.createElement("button");
+      b.className = "choice";
+      b.textContent = w;
+      b.onclick = function () { pick(b, w); };
+      box.appendChild(b);
+    });
+  }
+
+  function pick(btn, word) {
+    if (locked) return;
+    var s = SAYINGS[order[idx]];
+    var msg = document.getElementById("msg");
+    if (word === s.answer) {
+      locked = true;
+      done++;
+      btn.classList.add("right");
+      document.getElementById("saying").innerHTML = "“" + s.text + " <span class='blank'>" + s.answer + "</span>”";
+      msg.textContent = PRAISE[Math.floor(Math.random() * PRAISE.length)];
+      msg.className = "msg praise";
+      setTimeout(function () {
+        idx++;
+        if (idx < order.length) { show(); }
+        else { finish(); }
+      }, 1600);
+    } else {
+      msg.textContent = "Not quite — try another word. 🙂";
+      msg.className = "msg gentle";
+    }
+  }
+
+  function finish() {
+    document.getElementById("progress").textContent = "All done!";
+    document.getElementById("saying").textContent = "🎉 You finished all " + done + " sayings! 🎉";
+    document.getElementById("choices").innerHTML = "";
+    var msg = document.getElementById("msg");
+    msg.textContent = "Beautifully done! 🌟";
+    msg.className = "msg praise";
+    document.getElementById("again").style.display = "inline-block";
+  }
+
+  document.getElementById("again").onclick = function () {
+    document.getElementById("again").style.display = "none";
+    start();
+  };
+
+  function start() {
+    order = shuffle(SAYINGS.map(function (_, i) { return i; }));
+    idx = 0; done = 0;
+    show();
+  }
+  start();
+</script>
+</body>
+</html>

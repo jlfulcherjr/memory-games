@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which Two Go Together</title>
+<style>
+  body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; margin: 0; padding: 16px; background: #fdfdf8; color: #1a1a1a; }
+  .wrap { max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 34px; text-align: center; margin: 10px 0 4px; }
+  p.progress { font-size: 20px; text-align: center; color: #555; margin: 0 0 16px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  button.tile { font-size: 64px; line-height: 1.2; padding: 22px 0; border-radius: 18px; border: 3px solid #b9d2de; background: #ffffff; cursor: pointer; }
+  button.tile.picked { border-color: #e0a800; background: #fff3b0; }
+  button.tile.matched { border-color: #2a9d5f; background: #d9f2e2; }
+  .msg { font-size: 24px; text-align: center; min-height: 34px; margin: 18px 0 6px; font-weight: 600; }
+  .praise { color: #2a9d5f; }
+  .gentle { color: #8a6d00; }
+  button.again { display: none; font-size: 26px; font-weight: 700; padding: 18px 30px; border-radius: 16px; border: none; background: #2a9d5f; color: #fff; cursor: pointer; margin: 10px auto 0; }
+</style>
+</head>
+<body>
+<a href="index.html" style="display:block;text-align:center;font-size:24px;font-weight:bold;padding:18px 12px;margin:0 0 14px 0;background:#123140;color:#ffffff;text-decoration:none;">← Back to Games Menu</a>
+<div aria-hidden="true" style="text-align:center;font-size:64px;line-height:1.25;padding:14px 12px;margin:0 0 14px 0;background:#e6f4ea;border-radius:14px;">🔑</div>
+<div class="wrap">
+  <h1>Which Two Go Together?</h1>
+  <p class="progress" id="progress">Tap two pictures that belong together.</p>
+  <div class="grid" id="grid"></div>
+  <div class="msg" id="msg"></div>
+  <div style="text-align:center;"><button class="again" id="again">▶ Play Again</button></div>
+</div>
+<script>
+  var SETS = [
+    [ ["🔑", "🔒"], ["🧦", "👟"], ["☕", "🍪"] ],
+    [ ["🪥", "🦷"], ["🔨", "🔩"], ["🌂", "🌧️"] ],
+    [ ["🪡", "🧵"], ["🖌️", "🎨"], ["🥄", "🍲"] ],
+    [ ["✉️", "📬"], ["🎣", "🐟"], ["🧲", "🧷"] ]
+  ];
+  var PRAISE = ["Those two belong together! 💛", "A perfect pair! 🌟", "Yes, they go together! 🌼", "Lovely match! 🎉"];
+  var setIdx = 0, firstPick = null, matchedPairs = 0, lockBoard = false;
+
+  function shuffle(a) {
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  function loadSet() {
+    firstPick = null; matchedPairs = 0; lockBoard = false;
+    var pairs = SETS[setIdx];
+    var tiles = [];
+    pairs.forEach(function (p, pi) {
+      tiles.push({ e: p[0], pair: pi });
+      tiles.push({ e: p[1], pair: pi });
+    });
+    shuffle(tiles);
+    document.getElementById("progress").textContent = "Set " + (setIdx + 1) + " of " + SETS.length + " — find the 3 pairs.";
+    document.getElementById("msg").textContent = "";
+    document.getElementById("again").style.display = "none";
+    var grid = document.getElementById("grid");
+    grid.innerHTML = "";
+    tiles.forEach(function (t) {
+      var b = document.createElement("button");
+      b.className = "tile";
+      b.textContent = t.e;
+      b.onclick = function () { tap(b, t); };
+      grid.appendChild(b);
+    });
+  }
+
+  function tap(btn, tile) {
+    if (lockBoard || btn.classList.contains("matched")) return;
+    var msg = document.getElementById("msg");
+    if (firstPick === null) {
+      firstPick = { btn: btn, tile: tile };
+      btn.classList.add("picked");
+      msg.textContent = "";
+      return;
+    }
+    if (firstPick.btn === btn) {
+      btn.classList.remove("picked");
+      firstPick = null;
+      return;
+    }
+    if (firstPick.tile.pair === tile.pair) {
+      firstPick.btn.classList.remove("picked");
+      firstPick.btn.classList.add("matched");
+      btn.classList.add("matched");
+      firstPick = null;
+      matchedPairs++;
+      if (matchedPairs === 3) {
+        lockBoard = true;
+        msg.textContent = "🎉 You found all 3 pairs! Beautifully done! 🌟";
+        msg.className = "msg praise";
+        var again = document.getElementById("again");
+        again.textContent = (setIdx + 1 < SETS.length) ? "▶ Next Set" : "▶ Play Again";
+        again.style.display = "inline-block";
+      } else {
+        msg.textContent = PRAISE[Math.floor(Math.random() * PRAISE.length)];
+        msg.className = "msg praise";
+      }
+    } else {
+      btn.classList.add("picked");
+      msg.textContent = "Those two don't go together — try again. 🙂";
+      msg.className = "msg gentle";
+      var fp = firstPick;
+      lockBoard = true;
+      setTimeout(function () {
+        fp.btn.classList.remove("picked");
+        btn.classList.remove("picked");
+        lockBoard = false;
+      }, 900);
+      firstPick = null;
+    }
+  }
+
+  document.getElementById("again").onclick = function () {
+    setIdx = (setIdx + 1) % SETS.length;
+    loadSet();
+  };
+
+  loadSet();
+</script>
+</body>
+</html>

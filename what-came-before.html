@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What Came Before?</title>
+<style>
+  body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; margin: 0; padding: 16px; background: #fdfdf8; color: #1a1a1a; }
+  .wrap { max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 34px; text-align: center; margin: 10px 0 4px; }
+  p.progress { font-size: 20px; text-align: center; color: #555; margin: 0 0 14px; }
+  .rowbox { display: flex; justify-content: center; gap: 12px; margin: 10px 0 18px; }
+  .cell { width: 76px; height: 76px; border-radius: 16px; border: 3px solid #b9d2de; background: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 48px; }
+  .cell.hidden { background: #eaf2fb; color: #14467c; font-size: 40px; font-weight: 700; }
+  .question { font-size: 28px; font-weight: 700; text-align: center; margin: 6px 0 16px; }
+  .choices { display: flex; justify-content: center; gap: 14px; }
+  button.choice { font-size: 52px; line-height: 1.2; padding: 16px 22px; border-radius: 16px; border: 3px solid #14467c; background: #eaf2fb; cursor: pointer; }
+  button.choice.right { background: #d9f2e2; border-color: #2a9d5f; }
+  .btnrow { display: flex; justify-content: center; gap: 14px; margin: 8px 0 4px; flex-wrap: wrap; }
+  button.big { font-size: 26px; font-weight: 700; padding: 16px 28px; border-radius: 16px; border: none; background: #14467c; color: #fff; cursor: pointer; }
+  button.big.soft { background: #e0a800; color: #1a1a1a; }
+  button.big.green { background: #2a9d5f; }
+  .msg { font-size: 24px; text-align: center; min-height: 34px; margin: 16px 0 6px; font-weight: 600; }
+  .praise { color: #2a9d5f; }
+  .gentle { color: #8a6d00; }
+</style>
+</head>
+<body>
+<a href="index.html" style="display:block;text-align:center;font-size:24px;font-weight:bold;padding:18px 12px;margin:0 0 14px 0;background:#123140;color:#ffffff;text-decoration:none;">← Back to Games Menu</a>
+<div aria-hidden="true" style="text-align:center;font-size:64px;line-height:1.25;padding:14px 12px;margin:0 0 14px 0;background:#dbeafe;border-radius:14px;">⏮️</div>
+<div class="wrap">
+  <h1>What Came Before?</h1>
+  <p class="progress" id="progress"></p>
+  <div class="rowbox" id="rowbox"></div>
+  <div class="question" id="question">Take a good look at the row. When you are ready, tap “Ready!”</div>
+  <div class="choices" id="choices"></div>
+  <div class="btnrow">
+    <button class="big green" id="readyBtn">Ready! 👍</button>
+    <button class="big soft" id="peekBtn" style="display:none;">👀 Peek</button>
+  </div>
+  <div class="msg" id="msg"></div>
+  <div class="btnrow"><button class="big green" id="again" style="display:none;">▶ Play Again</button></div>
+</div>
+<script>
+  var ROUNDS = [
+    { row: ["🍎", "🍌", "🍇", "🍊"], ask: 1 },
+    { row: ["🐶", "🐱", "🐰", "🐴"], ask: 2 },
+    { row: ["🚗", "🚌", "🚂", "✈️"], ask: 3 },
+    { row: ["🌹", "🌻", "🌷", "🌼"], ask: 1 },
+    { row: ["🍓", "🍒", "🍉", "🍍"], ask: 2 },
+    { row: ["⚽", "🏀", "🎾", "🏈"], ask: 3 },
+    { row: ["🌞", "🌧️", "❄️", "🌈"], ask: 2 }
+  ];
+  var PRAISE = ["You remembered! 🌟", "That's right! 💛", "Good memory! 🌼", "Exactly right! 🎉"];
+  var POOL = ["🍎", "🍌", "🍇", "🍊", "🐶", "🐱", "🐰", "🐴", "🚗", "🚌", "🚂", "✈️", "🌹", "🌻", "🌷", "🌼", "🍓", "🍒", "🍉", "🍍", "⚽", "🏀", "🎾", "🏈", "🌞", "🌧️", "❄️", "🌈", "🎈", "🧸"];
+  var order = [], idx = 0, phase = "study", locked = false;
+
+  function shuffle(a) {
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  function drawRow(hidden) {
+    var r = ROUNDS[order[idx]];
+    var box = document.getElementById("rowbox");
+    box.innerHTML = "";
+    r.row.forEach(function (e) {
+      var d = document.createElement("div");
+      d.className = "cell" + (hidden ? " hidden" : "");
+      d.textContent = hidden ? "?" : e;
+      box.appendChild(d);
+    });
+  }
+
+  function study() {
+    phase = "study"; locked = false;
+    document.getElementById("progress").textContent = "Round " + (idx + 1) + " of " + ROUNDS.length;
+    document.getElementById("question").textContent = "Take a good look at the row. When you are ready, tap “Ready!”";
+    document.getElementById("choices").innerHTML = "";
+    document.getElementById("msg").textContent = "";
+    document.getElementById("readyBtn").style.display = "inline-block";
+    document.getElementById("peekBtn").style.display = "none";
+    document.getElementById("again").style.display = "none";
+    drawRow(false);
+  }
+
+  function ask() {
+    phase = "ask";
+    var r = ROUNDS[order[idx]];
+    var target = r.row[r.ask];
+    var answer = r.row[r.ask - 1];
+    drawRow(true);
+    document.getElementById("question").textContent = "What came right before the " + target + " ?";
+    document.getElementById("readyBtn").style.display = "none";
+    document.getElementById("peekBtn").style.display = "inline-block";
+    var others = shuffle(POOL.filter(function (e) { return r.row.indexOf(e) === -1; })).slice(0, 2);
+    var opts = shuffle([answer].concat(others));
+    var box = document.getElementById("choices");
+    box.innerHTML = "";
+    opts.forEach(function (e) {
+      var b = document.createElement("button");
+      b.className = "choice";
+      b.textContent = e;
+      b.onclick = function () { pick(b, e, answer); };
+      box.appendChild(b);
+    });
+  }
+
+  function pick(btn, e, answer) {
+    if (locked || phase !== "ask") return;
+    var msg = document.getElementById("msg");
+    if (e === answer) {
+      locked = true;
+      btn.classList.add("right");
+      drawRow(false);
+      document.getElementById("peekBtn").style.display = "none";
+      msg.textContent = PRAISE[Math.floor(Math.random() * PRAISE.length)];
+      msg.className = "msg praise";
+      setTimeout(function () {
+        idx++;
+        if (idx < order.length) { study(); }
+        else { finish(); }
+      }, 1800);
+    } else {
+      msg.textContent = "Not quite — try again, or tap Peek to look. 🙂";
+      msg.className = "msg gentle";
+    }
+  }
+
+  function finish() {
+    document.getElementById("progress").textContent = "All done!";
+    document.getElementById("question").textContent = "🎉 You finished all " + ROUNDS.length + " rounds! 🎉";
+    document.getElementById("choices").innerHTML = "";
+    document.getElementById("rowbox").innerHTML = "";
+    var msg = document.getElementById("msg");
+    msg.textContent = "What a wonderful memory! 🌟";
+    msg.className = "msg praise";
+    document.getElementById("again").style.display = "inline-block";
+  }
+
+  document.getElementById("readyBtn").onclick = ask;
+  document.getElementById("peekBtn").onclick = function () {
+    if (phase !== "ask" || locked) return;
+    drawRow(false);
+    document.getElementById("peekBtn").style.display = "none";
+    setTimeout(function () {
+      if (phase === "ask" && !locked) {
+        drawRow(true);
+        document.getElementById("peekBtn").style.display = "inline-block";
+      }
+    }, 2500);
+  };
+  document.getElementById("again").onclick = function () { start(); };
+
+  function start() {
+    order = shuffle(ROUNDS.map(function (_, i) { return i; }));
+    idx = 0;
+    study();
+  }
+  start();
+</script>
+</body>
+</html>

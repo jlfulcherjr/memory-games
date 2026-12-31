@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Name That Sound</title>
+<style>
+  body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; margin: 0; padding: 16px; background: #fdfdf8; color: #1a1a1a; }
+  .wrap { max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 34px; text-align: center; margin: 10px 0 4px; }
+  p.progress { font-size: 20px; text-align: center; color: #555; margin: 0 0 16px; }
+  button.play { display: block; width: 100%; font-size: 30px; font-weight: 700; padding: 26px; border-radius: 18px; border: none; background: #14467c; color: #fff; cursor: pointer; margin-bottom: 10px; }
+  button.play:active { background: #0f3d68; }
+  p.hint { font-size: 20px; text-align: center; color: #555; margin: 0 0 20px; }
+  .choices { display: flex; flex-direction: column; gap: 14px; }
+  button.choice { font-size: 30px; font-weight: 700; padding: 20px; border-radius: 16px; border: 3px solid #14467c; background: #eaf2fb; color: #14467c; cursor: pointer; }
+  button.choice .pic { font-size: 44px; margin-right: 12px; }
+  button.choice.right { background: #2a9d5f; border-color: #2a9d5f; color: #fff; }
+  .msg { font-size: 24px; text-align: center; min-height: 34px; margin: 18px 0 6px; font-weight: 600; }
+  .praise { color: #2a9d5f; }
+  .gentle { color: #8a6d00; }
+  button.again { display: none; font-size: 26px; font-weight: 700; padding: 18px 30px; border-radius: 16px; border: none; background: #2a9d5f; color: #fff; cursor: pointer; margin: 10px auto 0; }
+</style>
+</head>
+<body>
+<a href="index.html" style="display:block;text-align:center;font-size:24px;font-weight:bold;padding:18px 12px;margin:0 0 14px 0;background:#123140;color:#ffffff;text-decoration:none;">← Back to Games Menu</a>
+<div aria-hidden="true" style="text-align:center;font-size:64px;line-height:1.25;padding:14px 12px;margin:0 0 14px 0;background:#e0f4f7;border-radius:14px;">🔊</div>
+<div class="wrap">
+  <h1>Name That Sound</h1>
+  <p class="progress" id="progress"></p>
+  <button class="play" id="playBtn">🔊 Play the Sound</button>
+  <p class="hint">Tap the button to hear the sound. You can listen as many times as you like.</p>
+  <div class="choices" id="choices"></div>
+  <div class="msg" id="msg"></div>
+  <div style="text-align:center;"><button class="again" id="again">▶ Play Again</button></div>
+</div>
+<script>
+  var SOUNDS = [
+    { id: "piano", name: "Piano", pic: "🎹" },
+    { id: "bell", name: "Bell", pic: "🔔" },
+    { id: "bird", name: "Bird", pic: "🐦" },
+    { id: "rain", name: "Rain", pic: "🌧️" },
+    { id: "phone", name: "Telephone", pic: "☎️" },
+    { id: "clock", name: "Clock", pic: "🕐" }
+  ];
+  var PRAISE = ["Yes! Good listening! 🎶", "That's the sound! 🌟", "You heard it! 💛", "Lovely listening! 🎵"];
+  var actx = null;
+  var order = [], idx = 0, locked = false;
+
+  function ctx() {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === "suspended") actx.resume();
+    return actx;
+  }
+
+  function tone(freq, start, dur, type, vol, glideTo) {
+    var ac = ctx(), o = ac.createOscillator(), g = ac.createGain();
+    o.type = type || "sine";
+    o.frequency.setValueAtTime(freq, ac.currentTime + start);
+    if (glideTo) o.frequency.exponentialRampToValueAtTime(glideTo, ac.currentTime + start + dur);
+    g.gain.setValueAtTime(0, ac.currentTime + start);
+    g.gain.linearRampToValueAtTime(vol, ac.currentTime + start + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + start + dur);
+    o.connect(g); g.connect(ac.destination);
+    o.start(ac.currentTime + start);
+    o.stop(ac.currentTime + start + dur + 0.1);
+  }
+
+  function playSound(id) {
+    ctx();
+    if (id === "piano") {
+      [261.6, 329.6, 392.0, 523.3].forEach(function (f, i) { tone(f, i * 0.35, 0.7, "triangle", 0.35); });
+    } else if (id === "bell") {
+      tone(880, 0, 2.2, "sine", 0.35);
+      tone(1318, 0, 1.6, "sine", 0.15);
+      tone(1760, 0, 0.9, "sine", 0.07);
+    } else if (id === "bird") {
+      for (var i = 0; i < 4; i++) {
+        tone(2400, i * 0.32, 0.16, "sine", 0.22, 3300);
+        tone(2900, i * 0.32 + 0.17, 0.1, "sine", 0.18, 2200);
+      }
+    } else if (id === "rain") {
+      var ac = ctx();
+      var len = 2.5 * ac.sampleRate;
+      var buf = ac.createBuffer(1, len, ac.sampleRate);
+      var d = buf.getChannelData(0);
+      for (var j = 0; j < len; j++) d[j] = Math.random() * 2 - 1;
+      var src = ac.createBufferSource(); src.buffer = buf;
+      var f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 900;
+      var g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.22, ac.currentTime + 0.25);
+      g.gain.setValueAtTime(0.22, ac.currentTime + 2.0);
+      g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 2.5);
+      src.connect(f); f.connect(g); g.connect(ac.destination);
+      src.start(); src.stop(ac.currentTime + 2.6);
+    } else if (id === "phone") {
+      for (var k = 0; k < 5; k++) {
+        tone(k % 2 === 0 ? 440 : 480, k * 0.42, 0.36, "sine", 0.22);
+        tone(k % 2 === 0 ? 480 : 440, k * 0.42, 0.36, "sine", 0.22);
+      }
+    } else if (id === "clock") {
+      tone(392, 0, 2.6, "sine", 0.35);
+      tone(587, 0, 2.0, "sine", 0.12);
+      tone(784, 0.05, 1.6, "sine", 0.08);
+      tone(392, 1.1, 2.4, "sine", 0.3);
+      tone(587, 1.1, 1.8, "sine", 0.1);
+    }
+  }
+
+  function shuffle(a) {
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  function show() {
+    locked = false;
+    var s = SOUNDS[order[idx]];
+    document.getElementById("progress").textContent = "Sound " + (idx + 1) + " of " + SOUNDS.length;
+    var msg = document.getElementById("msg");
+    msg.textContent = "";
+    msg.className = "msg";
+    var others = shuffle(SOUNDS.filter(function (x) { return x.id !== s.id; })).slice(0, 2);
+    var opts = shuffle([s].concat(others));
+    var box = document.getElementById("choices");
+    box.innerHTML = "";
+    opts.forEach(function (o) {
+      var b = document.createElement("button");
+      b.className = "choice";
+      b.innerHTML = "<span class='pic'>" + o.pic + "</span>" + o.name;
+      b.onclick = function () { pick(b, o); };
+      box.appendChild(b);
+    });
+  }
+
+  function pick(btn, o) {
+    if (locked) return;
+    var s = SOUNDS[order[idx]];
+    var msg = document.getElementById("msg");
+    if (o.id === s.id) {
+      locked = true;
+      btn.classList.add("right");
+      msg.textContent = PRAISE[Math.floor(Math.random() * PRAISE.length)];
+      msg.className = "msg praise";
+      setTimeout(function () {
+        idx++;
+        if (idx < order.length) { show(); }
+        else { finish(); }
+      }, 1700);
+    } else {
+      msg.textContent = "Not that one — tap Play and listen again. 🙂";
+      msg.className = "msg gentle";
+    }
+  }
+
+  function finish() {
+    document.getElementById("progress").textContent = "All done!";
+    var box = document.getElementById("choices");
+    box.innerHTML = "";
+    var msg = document.getElementById("msg");
+    msg.textContent = "🎉 You named all " + SOUNDS.length + " sounds! Wonderful listening! 🎶";
+    msg.className = "msg praise";
+    document.getElementById("again").style.display = "inline-block";
+  }
+
+  document.getElementById("playBtn").onclick = function () {
+    playSound(SOUNDS[order[idx]].id);
+  };
+  document.getElementById("again").onclick = function () {
+    document.getElementById("again").style.display = "none";
+    start();
+  };
+
+  function start() {
+    order = shuffle(SOUNDS.map(function (_, i) { return i; }));
+    idx = 0;
+    show();
+  }
+  start();
+</script>
+</body>
+</html>

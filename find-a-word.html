@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find a Word</title>
+<style>
+  body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; margin: 0; padding: 16px; background: #fdfdf8; color: #1a1a1a; }
+  .wrap { max-width: 680px; margin: 0 auto; }
+  h1 { font-size: 34px; text-align: center; margin: 10px 0 4px; }
+  p.how { font-size: 20px; text-align: center; color: #555; margin: 0 0 14px; }
+  .wordlist { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 18px; }
+  .wchip { font-size: 24px; font-weight: 700; padding: 10px 16px; border-radius: 999px; border: 3px solid #b9d2de; background: #fff; }
+  .wchip.found { background: #d9f2e2; border-color: #2a9d5f; color: #1e6b3c; text-decoration: line-through; }
+  .board { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; max-width: 600px; margin: 0 auto 16px; }
+  .cell { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 700; border-radius: 8px; border: 2px solid #b9d2de; background: #fff; cursor: pointer; padding: 0; color: #1a1a1a; font-family: inherit; }
+  .cell.sel { background: #fff3b0; border-color: #e0a800; }
+  .msg { font-size: 24px; text-align: center; min-height: 34px; margin: 10px 0 6px; font-weight: 600; }
+  .praise { color: #2a9d5f; }
+  .gentle { color: #8a6d00; }
+  button.again { display: none; font-size: 26px; font-weight: 700; padding: 18px 30px; border-radius: 16px; border: none; background: #2a9d5f; color: #fff; cursor: pointer; margin: 10px auto 0; }
+  p.puzzleName { font-size: 22px; text-align: center; font-weight: 700; margin: 0 0 10px; }
+</style>
+</head>
+<body>
+<a href="index.html" style="display:block;text-align:center;font-size:24px;font-weight:bold;padding:18px 12px;margin:0 0 14px 0;background:#123140;color:#ffffff;text-decoration:none;">← Back to Games Menu</a>
+<div aria-hidden="true" style="text-align:center;font-size:64px;line-height:1.25;padding:14px 12px;margin:0 0 14px 0;background:#ffe8cc;border-radius:14px;">🔎</div>
+<div class="wrap">
+  <h1>Find a Word</h1>
+  <p class="how">Find each word: tap its <b>first</b> letter, then its <b>last</b> letter.<br>Words can run across ➡️, down ⬇️, diagonally ↘️, or even backwards!</p>
+  <p class="puzzleName" id="puzzleName"></p>
+  <div class="wordlist" id="wordlist"></div>
+  <div class="board" id="board"></div>
+  <div class="msg" id="msg"></div>
+  <div style="text-align:center;"><button class="again" id="again">▶ Next Puzzle</button></div>
+</div>
+<script>
+  var COLORS = ["#ffe3ec", "#fff3b0", "#d9f2e2", "#dbeafe", "#ffe8cc", "#e7e6fb", "#fde2e4"];
+  var PUZZLES = [
+    { name: "🏖️ At the Beach",
+      grid: ["SANDKPMTWR","BETASMKPAE","KSPMTARBVN","PMHTAKSDET","ATKEMS PALM".replace(" ",""),"RBPSLTUKEA","MOAKPLBNTS","TAKBARCPNE","PT SMAKTBEY".replace(" ",""),"AKPT SMAKPT".replace(" ","")],
+      words: [
+        { word: "SAND", pic: "🏖️", start: [0,0], end: [0,3] },
+        { word: "WAVE", pic: "🌊", start: [0,8], end: [3,8] },
+        { word: "SHELL", pic: "🐚", start: [2,1], end: [6,5] },
+        { word: "SUNNY", pic: "☀️", start: [4,5], end: [8,9] },
+        { word: "BOAT", pic: "⛵", start: [5,1], end: [8,1] },
+        { word: "CRAB", pic: "🦀", start: [7,6], end: [7,3] }
+      ] },
+    { name: "🚜 On the Farm",
+      grid: ["AMKPTSB EWD".replace(" ",""),"PHORSEKASM","TAMKPTABHS","TSAMKPTAEK","MRTASKMPEA","KPATMAPSPT","AS MCKTIAMK".replace(" ",""),"PTAKTMGPSA","MNEHAOKTAP","BARNSKRMPT"],
+      words: [
+        { word: "HORSE", pic: "🐴", start: [1,1], end: [1,5] },
+        { word: "SHEEP", pic: "🐑", start: [1,8], end: [5,8] },
+        { word: "TRACTOR", pic: "🚜", start: [3,0], end: [9,6] },
+        { word: "PIG", pic: "🐷", start: [5,6], end: [7,6] },
+        { word: "HEN", pic: "🐔", start: [8,3], end: [8,1] },
+        { word: "BARN", pic: "🏠", start: [9,0], end: [9,3] }
+      ] },
+    { name: "🌙 In the Sky",
+      grid: ["AKMOONPTBS","PTACKMSAKP","SAKPLTAMBC","TPMAKOP SOT".replace(" ",""),"AKTPSAUMKA","RMAKPTEDNS","KPTAMTPKIA","ASKPTAMB AK".replace(" ",""),"PKAT MPSKRP".replace(" ",""),"TAKPSNOWAM"],
+      words: [
+        { word: "MOON", pic: "🌙", start: [0,2], end: [0,5] },
+        { word: "CLOUD", pic: "☁️", start: [1,3], end: [5,7] },
+        { word: "STAR", pic: "⭐", start: [2,0], end: [5,0] },
+        { word: "COMET", pic: "☄️", start: [2,9], end: [6,5] },
+        { word: "RAIN", pic: "🌧️", start: [8,8], end: [5,8] },
+        { word: "SNOW", pic: "❄️", start: [9,4], end: [9,7] }
+      ] }
+  ];
+
+  var pIdx = -1, firstTap = null, foundCount = 0, cellEls = [];
+  var N = 10;
+
+  function setMsg(t, cls) {
+    var m = document.getElementById("msg");
+    m.textContent = t;
+    m.className = "msg " + (cls || "");
+  }
+
+  function loadPuzzle() {
+    pIdx = (pIdx + 1) % PUZZLES.length;
+    var p = PUZZLES[pIdx];
+    firstTap = null; foundCount = 0;
+    document.getElementById("puzzleName").textContent = p.name;
+    document.getElementById("again").style.display = "none";
+    setMsg("", "");
+    var wl = document.getElementById("wordlist");
+    wl.innerHTML = "";
+    p.words.forEach(function (w, i) {
+      var s = document.createElement("span");
+      s.className = "wchip";
+      s.id = "chip" + i;
+      s.textContent = w.pic + " " + w.word;
+      wl.appendChild(s);
+    });
+    var board = document.getElementById("board");
+    board.innerHTML = "";
+    cellEls = [];
+    for (var r = 0; r < N; r++) {
+      for (var c = 0; c < N; c++) {
+        var b = document.createElement("button");
+        b.className = "cell";
+        b.textContent = p.grid[r][c];
+        (function (rr, cc) {
+          b.onclick = function () { tap(rr, cc); };
+        })(r, c);
+        board.appendChild(b);
+        cellEls.push(b);
+      }
+    }
+  }
+
+  function cellAt(r, c) { return cellEls[r * N + c]; }
+  function samePos(a, b) { return a[0] === b[0] && a[1] === b[1]; }
+
+  function tap(r, c) {
+    var p = PUZZLES[pIdx];
+    if (firstTap === null) {
+      firstTap = [r, c];
+      cellAt(r, c).classList.add("sel");
+      setMsg("Now tap the last letter of the word. 🙂", "gentle");
+      return;
+    }
+    var a = firstTap, b = [r, c];
+    cellAt(a[0], a[1]).classList.remove("sel");
+    firstTap = null;
+    for (var i = 0; i < p.words.length; i++) {
+      var w = p.words[i];
+      var chip = document.getElementById("chip" + i);
+      if (chip.classList.contains("found")) continue;
+      if ((samePos(a, w.start) && samePos(b, w.end)) || (samePos(a, w.end) && samePos(b, w.start))) {
+        highlight(w, i);
+        chip.classList.add("found");
+        foundCount++;
+        if (foundCount === p.words.length) {
+          setMsg("🎉 You found every word! Wonderful hunting! 🌟", "praise");
+          var again = document.getElementById("again");
+          again.textContent = (pIdx + 1 < PUZZLES.length) ? "▶ Next Puzzle" : "▶ Play Again";
+          again.style.display = "inline-block";
+        } else {
+          setMsg("You found " + w.word + "! 🎉 " + (p.words.length - foundCount) + " to go.", "praise");
+        }
+        return;
+      }
+    }
+    setMsg("That's not one of the words — try again. 🙂", "gentle");
+  }
+
+  function highlight(w, i) {
+    var dr = Math.sign(w.end[0] - w.start[0]);
+    var dc = Math.sign(w.end[1] - w.start[1]);
+    for (var k = 0; k < w.word.length; k++) {
+      var cell = cellAt(w.start[0] + dr * k, w.start[1] + dc * k);
+      cell.style.background = COLORS[i % COLORS.length];
+      cell.style.borderColor = "#2a9d5f";
+    }
+  }
+
+  document.getElementById("again").onclick = loadPuzzle;
+  loadPuzzle();
+</script>
+</body>
+</html>
