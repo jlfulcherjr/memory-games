@@ -263,6 +263,7 @@
       <li>Tap <strong>Start</strong>. A number appears for a few seconds — say it out loud to help remember it.</li>
       <li>The number hides. Tap the digits back on the big keypad, in order.</li>
       <li>Got stuck? Tap <strong>Peek</strong> once per round, or <strong>Show answer</strong> — there is no penalty.</li>
+      <li>You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</li>
     </ol>
     <p>It starts with just 3 digits. Two correct in a row adds one more digit, up to 7. Two hard rounds in a row drops it back down. This game is for practice and fun — a low score is just information, not a grade.</p>
     <p><strong>Tip that helps:</strong> chunk the number. For 4 8 2 9, think “forty-eight, twenty-nine.” For longer numbers, picture them on a phone keypad as you say them.</p>
@@ -327,6 +328,82 @@
   var praise=["Well done — you got it exactly right.","Great remembering! That's spot on.","Perfect. You held that number in mind beautifully.","Exactly right. Nice work.","You did it — every digit in the right order."];
   var gentle=["Good try — that was close.","No worry at all. Let's look at it together.","That's okay. This is how memory gets stronger.","Good effort. Here's the number again so you can see it."];
 
+  var SAVE_KEY = "memory-games-save-number-recall-v1";
+
+  function saveGame(){
+    try{
+      if(!state.target) return;
+      localStorage.setItem(SAVE_KEY, JSON.stringify({
+        phase:state.phase, length:state.length, round:state.round,
+        correct:state.correct, streak:state.streak, bestStreak:state.bestStreak,
+        wrongStreak:state.wrongStreak, target:state.target, input:state.input,
+        peeksLeft:state.peeksLeft, extraTime:state.extraTime, sound:state.sound,
+        feedback:feedback.innerHTML,
+        feedbackKind:(feedback.className.indexOf('try')>=0 ? 'try' : 'good')
+      }));
+    }catch(e){}
+  }
+
+  function clearSave(){
+    try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
+  }
+
+  /* Timed-phase choice: the "showing" phase runs on a countdown timer, so a
+     saved game is NEVER restored back into that timer. If the player left
+     while looking at the number or while typing, restore lands safely at
+     the typing (recall) phase with the same target number and whatever
+     digits they had already typed. If they left on the feedback screen,
+     that screen is rebuilt with the same number and feedback text. */
+  function restoreGame(){
+    try{
+      var raw=localStorage.getItem(SAVE_KEY);
+      if(!raw) return false;
+      var s=JSON.parse(raw);
+      if(!s) return false;
+      if(typeof s.target!=="string" || !/^[0-9]+$/.test(s.target)) return false;
+      if(typeof s.length!=="number" || Math.floor(s.length)!==s.length || s.length<3 || s.length>7) return false;
+      if(s.target.length!==s.length) return false;
+      if(typeof s.round!=="number" || s.round<1) return false;
+      if(s.phase!=="showing" && s.phase!=="recall" && s.phase!=="feedback") return false;
+      function num(v){ return (typeof v==="number" && isFinite(v) && v>=0) ? Math.floor(v) : 0; }
+      state.length=s.length;
+      state.round=s.round;
+      state.correct=num(s.correct);
+      state.streak=num(s.streak);
+      state.bestStreak=num(s.bestStreak);
+      state.wrongStreak=num(s.wrongStreak);
+      state.target=s.target;
+      state.input=(typeof s.input==="string" ? s.input.replace(/[^0-9]/g,'') : '').slice(0, s.length);
+      state.peeksLeft=(s.peeksLeft===0 ? 0 : 1);
+      state.extraTime=!!s.extraTime;
+      state.sound=(s.sound!==false);
+      state.checking=false;
+      if(state.timerId){ clearInterval(state.timerId); state.timerId=null; }
+      timeState.textContent=state.extraTime?'On':'Off';
+      soundState.textContent=state.sound?'On':'Off';
+      peekBtn.textContent=state.peeksLeft>0 ? '👀 Peek at number (1 left)' : '👀 Peek used';
+      peekBtn.disabled=state.peeksLeft<=0;
+      hideFeedback();
+      timerTrack.classList.add('off');
+      if(s.phase==="feedback"){
+        state.phase='feedback';
+        keypad.hidden=true;
+        recallTools.hidden=true;
+        displayContent.innerHTML='<div class="digits'+(state.length>=6?' small':'')+'">'+state.target+'</div>';
+        if(typeof s.feedback==="string" && s.feedback) showFeedback(s.feedbackKind==='try' ? 'try' : 'good', s.feedback);
+        instruction.textContent='Here is that round again';
+        mainBtn.textContent='Next number →';
+        mainBtn.disabled=false; mainBtn.style.opacity='1';
+      } else {
+        state.phase='showing';
+        hideAndRecall();
+      }
+      renderStats();
+      subText.textContent='Welcome back — your game is right where you left it. 🙂';
+      return true;
+    }catch(e){ return false; }
+  }
+
   var audioCtx=null;
   function ensureAudio(){
     if(!state.sound) return null;
@@ -353,6 +430,7 @@
   function buzz(ms){ try{ if(navigator.vibrate) navigator.vibrate(ms||12); }catch(e){} }
 
   function renderStats(){
+    saveGame();
     roundEl.textContent = state.round===0 ? '—' : String(state.round);
     lenEl.textContent = String(state.length);
     correctEl.textContent = String(state.correct);
@@ -428,6 +506,7 @@
   }
 
   function renderSlots(){
+    saveGame();
     var html='<div class="slots" aria-label="Your answer">';
     for(var i=0;i<state.length;i++){
       var ch=state.input[i];
@@ -517,6 +596,7 @@
   peekBtn.addEventListener('click', function(){
     if(state.phase!=='recall' || state.peeksLeft<=0) return;
     state.peeksLeft--;
+    saveGame();
     peekBtn.disabled=true;
     peekBtn.textContent='Showing…';
     var saved=state.input;
@@ -564,8 +644,10 @@
     }
   });
 
-  renderStats();
-  updateMainBtn();
+  if(!restoreGame()){
+    renderStats();
+    updateMainBtn();
+  }
 })();
 </script>
 </body>

@@ -406,6 +406,60 @@
         var target = null;          /* one entry of placed */
         var triedCells = {};        /* cells tapped wrongly this round */
 
+        var SAVE_KEY = "memory-games-save-picture-grid-v1";
+
+        function saveGame() {
+          try {
+            localStorage.setItem(SAVE_KEY, JSON.stringify({
+              round: round,
+              phase: phase,
+              placed: placed.map(function (p) { return { cell: p.cell, pic: PICTURES.indexOf(p.pic) }; }),
+              targetCell: target ? target.cell : -1,
+              tried: triedCells
+            }));
+          } catch (e) {}
+        }
+
+        function clearSave() {
+          try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+        }
+
+        function restoreGame() {
+          try {
+            var raw = localStorage.getItem(SAVE_KEY);
+            if (!raw) return false;
+            var s = JSON.parse(raw);
+            if (!s || typeof s.round !== "number" || s.round < 1 || s.round > TOTAL_ROUNDS) return false;
+            if (s.phase !== "study" && s.phase !== "recall" && s.phase !== "correct") return false;
+            if (!Array.isArray(s.placed) || s.placed.length !== ROUND_COUNTS[s.round - 1]) return false;
+            var seen = {};
+            for (var i = 0; i < s.placed.length; i++) {
+              var e = s.placed[i];
+              if (!e || typeof e.cell !== "number" || e.cell < 0 || e.cell > 8 || seen[e.cell]) return false;
+              if (typeof e.pic !== "number" || e.pic < 0 || e.pic >= PICTURES.length) return false;
+              seen[e.cell] = true;
+            }
+            if (typeof s.targetCell !== "number" || !seen[s.targetCell]) return false;
+            round = s.round;
+            phase = s.phase;
+            placed = s.placed.map(function (e2) { return { cell: e2.cell, pic: PICTURES[e2.pic] }; });
+            target = null;
+            placed.forEach(function (p) { if (p.cell === s.targetCell) target = p; });
+            triedCells = {};
+            if (s.tried && typeof s.tried === "object") {
+              for (var k in s.tried) { if (s.tried[k]) triedCells[k] = true; }
+            }
+            render();
+            if (phase === "correct") {
+              promptEl.textContent = "Welcome back — your game is right where you left it. 🙂";
+              hintEl.textContent = "The " + target.pic.name + " was in the " + POSITIONS[target.cell] + " square.";
+            } else {
+              hintEl.textContent = "Welcome back — your game is right where you left it. 🙂";
+            }
+            return true;
+          } catch (e) { return false; }
+        }
+
         /* ---------- Soft chime (Web Audio, started on a tap) ---------- */
         var audioCtx = null;
         var masterGain = null;
@@ -491,6 +545,7 @@
         }
 
         function render() {
+          saveGame();
           app.setAttribute("data-phase", phase);
           roundLabel.textContent = "Round " + round + " of " + TOTAL_ROUNDS;
           updateDots();
@@ -570,6 +625,7 @@
             hintEl.textContent = "The " + target.pic.name + " was in the " + POSITIONS[target.cell] + " square.";
           } else {
             triedCells[cellIdx] = true;
+            saveGame();
             softTap();
             promptEl.innerHTML = 'Where was the <span class="target-name">' + target.pic.name + "</span>?";
             hintEl.textContent = pick(TRY_AGAIN);
@@ -594,6 +650,7 @@
               gameScreen.classList.add("hidden");
               doneScreen.classList.remove("hidden");
               chime();
+              clearSave();
             } else {
               round += 1;
               startRound();
@@ -628,7 +685,7 @@
 
         buildDots();
         fitCharm();
-        startRound();
+        if (!restoreGame()) startRound();
       })();
     </script>
   </body>

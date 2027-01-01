@@ -29,7 +29,7 @@
   <h1>Name That Sound</h1>
   <p class="progress" id="progress"></p>
   <button class="play" id="playBtn">🔊 Play the Sound</button>
-  <p class="hint">Tap the big blue button to hear a sound. You can listen as many times as you like. Then tap the name of the thing that made the sound.</p>
+  <p class="hint">Tap the big blue button to hear a sound. You can listen as many times as you like. Then tap the name of the thing that made the sound. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
   <div class="choices" id="choices"></div>
   <div class="msg" id="msg"></div>
   <div style="text-align:center;"><button class="again" id="again">▶ Play Again</button></div>
@@ -46,6 +46,41 @@
   var PRAISE = ["Yes! Good listening! 🎶", "That's the sound! 🌟", "You heard it! 💛", "Lovely listening! 🎵"];
   var actx = null;
   var order = [], idx = 0, locked = false;
+
+  var SAVE_KEY = "memory-games-save-name-that-sound-v1";
+
+  function saveGame() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ o: order, i: idx }));
+    } catch (e) {}
+  }
+
+  function clearSave() {
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  }
+
+  function restoreGame() {
+    try {
+      var raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      var s = JSON.parse(raw);
+      if (!s || !Array.isArray(s.o) || s.o.length !== SOUNDS.length) return false;
+      if (typeof s.i !== "number" || s.i < 0 || s.i >= SOUNDS.length) return false;
+      var seen = {};
+      for (var k = 0; k < s.o.length; k++) {
+        if (typeof s.o[k] !== "number" || s.o[k] < 0 || s.o[k] >= SOUNDS.length || seen[s.o[k]]) return false;
+        seen[s.o[k]] = true;
+      }
+      order = s.o.slice();
+      idx = s.i;
+      locked = false;
+      show();
+      var m = document.getElementById("msg");
+      m.textContent = "Welcome back — your game is right where you left it. 🙂";
+      m.className = "msg gentle";
+      return true;
+    } catch (e) { return false; }
+  }
 
   function ctx() {
     if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
@@ -117,6 +152,7 @@
   }
 
   function show() {
+    saveGame();
     locked = false;
     var s = SOUNDS[order[idx]];
     document.getElementById("progress").textContent = "Sound " + (idx + 1) + " of " + SOUNDS.length;
@@ -158,6 +194,7 @@
 
   function finish() {
     document.getElementById("progress").textContent = "All done!";
+    clearSave();
     var box = document.getElementById("choices");
     box.innerHTML = "";
     var msg = document.getElementById("msg");
@@ -179,7 +216,7 @@
     idx = 0;
     show();
   }
-  start();
+  if (!restoreGame()) start();
 </script>
 </body>
 </html>

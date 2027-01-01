@@ -27,7 +27,7 @@
 <div aria-hidden="true" style="text-align:center;font-size:64px;line-height:1.25;padding:14px 12px;margin:0 0 14px 0;background:#ffe8cc;border-radius:14px;">🔎</div>
 <div class="wrap">
   <h1>Find a Word</h1>
-  <p class="how">Find each word: tap its <b>first</b> letter, then its <b>last</b> letter.<br>Words can run across ➡️, down ⬇️, diagonally ↘️, or even backwards!</p>
+  <p class="how">Find each word: tap its <b>first</b> letter, then its <b>last</b> letter.<br>Words can run across ➡️, down ⬇️, diagonally ↘️, or even backwards! You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
   <p class="puzzleName" id="puzzleName"></p>
   <div class="wordlist" id="wordlist"></div>
   <div class="board" id="board"></div>
@@ -70,6 +70,43 @@
   ];
 
   var pIdx = -1, firstTap = null, foundCount = 0, cellEls = [];
+  var foundFlags = [];
+
+  var SAVE_KEY = "memory-games-save-find-a-word-v1";
+
+  function saveGame() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ p: pIdx, f: foundFlags, c: foundCount }));
+    } catch (e) {}
+  }
+
+  function clearSave() {
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  }
+
+  function restoreGame() {
+    try {
+      var raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      var s = JSON.parse(raw);
+      if (!s || typeof s.p !== "number" || s.p < 0 || s.p >= PUZZLES.length) return false;
+      var pw = PUZZLES[s.p];
+      if (!Array.isArray(s.f) || s.f.length !== pw.words.length) return false;
+      if (typeof s.c !== "number" || s.c < 0 || s.c > pw.words.length) return false;
+      for (var k = 0; k < s.f.length; k++) if (typeof s.f[k] !== "boolean") return false;
+      var cnt = 0;
+      for (var j = 0; j < s.f.length; j++) if (s.f[j]) cnt++;
+      if (cnt !== s.c) return false;
+      if (s.c >= pw.words.length) return false;
+      pIdx = s.p;
+      foundFlags = s.f.slice();
+      foundCount = s.c;
+      firstTap = null;
+      renderPuzzle();
+      setMsg("Welcome back — your puzzle is right where you left it. 🙂", "gentle");
+      return true;
+    } catch (e) { return false; }
+  }
   var N = 10;
 
   function setMsg(t, cls) {
@@ -80,8 +117,15 @@
 
   function loadPuzzle() {
     pIdx = (pIdx + 1) % PUZZLES.length;
+    foundFlags = PUZZLES[pIdx].words.map(function () { return false; });
+    foundCount = 0;
+    renderPuzzle();
+  }
+
+  function renderPuzzle() {
+    saveGame();
     var p = PUZZLES[pIdx];
-    firstTap = null; foundCount = 0;
+    firstTap = null;
     document.getElementById("puzzleName").textContent = p.name;
     document.getElementById("again").style.display = "none";
     setMsg("", "");
@@ -109,6 +153,12 @@
         cellEls.push(b);
       }
     }
+    for (var wi = 0; wi < p.words.length; wi++) {
+      if (foundFlags[wi]) {
+        highlight(p.words[wi], wi);
+        document.getElementById("chip" + wi).classList.add("found");
+      }
+    }
   }
 
   function cellAt(r, c) { return cellEls[r * N + c]; }
@@ -132,12 +182,15 @@
       if ((samePos(a, w.start) && samePos(b, w.end)) || (samePos(a, w.end) && samePos(b, w.start))) {
         highlight(w, i);
         chip.classList.add("found");
+        foundFlags[i] = true;
         foundCount++;
+        saveGame();
         if (foundCount === p.words.length) {
           setMsg("🎉 You found every word! Wonderful hunting! 🌟", "praise");
           var again = document.getElementById("again");
           again.textContent = (pIdx + 1 < PUZZLES.length) ? "▶ Next Puzzle" : "▶ Play Again";
           again.style.display = "inline-block";
+          clearSave();
         } else {
           setMsg("You found " + w.word + "! 🎉 " + (p.words.length - foundCount) + " to go.", "praise");
         }
@@ -158,7 +211,7 @@
   }
 
   document.getElementById("again").onclick = loadPuzzle;
-  loadPuzzle();
+  if (!restoreGame()) loadPuzzle();
 </script>
 </body>
 </html>

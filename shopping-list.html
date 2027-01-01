@@ -200,6 +200,7 @@
         <p><span class="num">1</span><span>Look at the list for as long as you like. There is no hurry.</span></p>
         <p><span class="num">2</span><span>Tap <strong>“I am ready”</strong> when you are ready.</span></p>
         <p><span class="num">3</span><span>Tap the things that were on your list. You get one free peek each round.</span></p>
+        <p><span class="num">4</span><span>You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</span></p>
       </div>
       <button class="btn-primary" id="btnStart">Start playing</button>
       <p class="subtitle" style="text-align:center;margin-top:14px;">10 short rounds &nbsp;•&nbsp; No timer &nbsp;•&nbsp; No losing</p>
@@ -301,7 +302,66 @@
   var TOTAL = 10;
 
   var state = { round:0, targets:[], choices:[], found:new Set(), peekLeft:1, busy:false };
+  var view = 'start'; /* start | memorize | recall | finish */
   var audioCtx = null;
+
+  var SAVE_KEY = 'memory-games-save-shopping-list-v1';
+  function saveGame(){
+    try{
+      if(view!=='memorize' && view!=='recall') return;
+      localStorage.setItem(SAVE_KEY, JSON.stringify({
+        round: state.round, view: view,
+        targets: state.targets.map(function(t){ return t.id; }),
+        choices: state.choices.map(function(c){ return c.id; }),
+        found: Array.from(state.found),
+        peekLeft: state.peekLeft
+      }));
+    }catch(e){}
+  }
+  function clearSave(){ try{ localStorage.removeItem(SAVE_KEY); }catch(e){} }
+  function restoreGame(){
+    try{
+      var raw = localStorage.getItem(SAVE_KEY);
+      if(!raw) return false;
+      var s = JSON.parse(raw);
+      if(!s || typeof s.round!=='number' || s.round<0 || s.round>=TOTAL) return false;
+      if(s.view!=='memorize' && s.view!=='recall') return false;
+      if(!Array.isArray(s.targets) || s.targets.length!==ROUND_COUNTS[s.round]) return false;
+      if(!Array.isArray(s.choices) || s.choices.length < s.targets.length) return false;
+      if(!Array.isArray(s.found)) return false;
+      if(typeof s.peekLeft!=='number' || (s.peekLeft!==0 && s.peekLeft!==1)) return false;
+      var valid = {}; ITEMS.forEach(function(it){ valid[it.id]=true; });
+      var tset = {};
+      for(var i=0;i<s.targets.length;i++){ if(!valid[s.targets[i]] || tset[s.targets[i]]) return false; tset[s.targets[i]]=true; }
+      for(var j=0;j<s.choices.length;j++){ if(!valid[s.choices[j]]) return false; }
+      for(var k=0;k<s.targets.length;k++){ if(s.choices.indexOf(s.targets[k])<0) return false; }
+      for(var m=0;m<s.found.length;m++){ if(!tset[s.found[m]]) return false; }
+      state.round = s.round;
+      $('view-start').classList.add('hidden');
+      $('view-finish').classList.add('hidden');
+      $('view-game').classList.remove('hidden');
+      startRound(s);
+      if(s.view==='recall'){
+        showRecall();
+        var kids = $('choiceGrid').children;
+        for(var n=0;n<kids.length;n++){
+          var id = kids[n].getAttribute('data-id');
+          if(state.found.has(id)){ kids[n].classList.add('found'); kids[n].disabled = true; }
+        }
+        updateFoundCount();
+        if(state.peekLeft<=0){ $('btnPeek').disabled=true; $('btnPeek').innerHTML='Peek used for this round'; }
+        if(state.found.size >= state.targets.length){
+          state.busy = true;
+          var nb = $('btnNext');
+          nb.textContent = state.round >= TOTAL-1 ? 'See how you did →' : 'Next round →';
+          nb.classList.remove('hidden');
+          $('btnPeek').disabled = true;
+        }
+        setFeedback('Welcome back — your game is right where you left it. 🙂', 'plain');
+      }
+      return true;
+    }catch(e){ return false; }
+  }
 
   function $(id){ return document.getElementById(id); }
   function shuffle(a){ var arr=a.slice(); for(var i=arr.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=arr[i]; arr[i]=arr[j]; arr[j]=t; } return arr; }
@@ -354,18 +414,28 @@
     $('view-game').classList.remove('hidden');
     startRound();
   }
-  function startRound(){
+  function startRound(saved){
+    view = 'memorize';
     var count = ROUND_COUNTS[state.round];
-    var picked = shuffle(ITEMS).slice(0, count);
-    state.targets = picked;
-    var targetIds = {}; picked.forEach(function(p){ targetIds[p.id]=true; });
-    var pool = ITEMS.filter(function(it){ return !targetIds[it.id]; });
-    var isCharm = document.documentElement.dataset.hatchTarget==='charm';
-    var extraCount = isCharm ? 2 : (count<=3 ? 3 : (count===4 ? 4 : (count===5 ? 4 : 4)));
-    var distractors = shuffle(pool).slice(0, extraCount);
-    state.choices = shuffle(picked.concat(distractors));
-    state.found = new Set();
-    state.peekLeft = 1;
+    var picked;
+    if(saved){
+      picked = saved.targets.map(itemById);
+      state.targets = picked;
+      state.choices = saved.choices.map(itemById);
+      state.found = new Set(saved.found);
+      state.peekLeft = saved.peekLeft;
+    } else {
+      picked = shuffle(ITEMS).slice(0, count);
+      state.targets = picked;
+      var targetIds = {}; picked.forEach(function(p){ targetIds[p.id]=true; });
+      var pool = ITEMS.filter(function(it){ return !targetIds[it.id]; });
+      var isCharm = document.documentElement.dataset.hatchTarget==='charm';
+      var extraCount = isCharm ? 2 : (count<=3 ? 3 : (count===4 ? 4 : (count===5 ? 4 : 4)));
+      var distractors = shuffle(pool).slice(0, extraCount);
+      state.choices = shuffle(picked.concat(distractors));
+      state.found = new Set();
+      state.peekLeft = 1;
+    }
     state.busy=false;
     $('roundLabel').textContent = 'Round '+(state.round+1)+' of '+TOTAL;
     renderDots();
@@ -379,8 +449,10 @@
     $('panel-memorize').classList.remove('hidden');
     $('panel-recall').classList.add('hidden');
     window.scrollTo({top:0, behavior:'smooth'});
+    saveGame();
   }
   function showRecall(){
+    view = 'recall';
     ensureAudio();
     // build choice grid
     var cg = $('choiceGrid'); cg.innerHTML='';
@@ -400,6 +472,7 @@
     $('panel-memorize').classList.add('hidden');
     $('panel-recall').classList.remove('hidden');
     window.scrollTo({top:0, behavior:'smooth'});
+    saveGame();
   }
   function setFeedback(text, kind){
     var f=$('feedback'); f.textContent=text; f.className='feedback '+(kind||'plain');
@@ -419,6 +492,7 @@
       chime();
       if(window.navigator && navigator.vibrate) { try{ navigator.vibrate(12); }catch(e){} }
       updateFoundCount();
+      saveGame();
       if(state.found.size >= state.targets.length){
         setFeedback('🎉 You found them all! Well done!', 'good');
         state.busy=true;
@@ -439,11 +513,13 @@
   function nextRound(){
     ensureAudio();
     if(state.round >= TOTAL-1){
+      view = 'finish';
       $('view-game').classList.add('hidden');
       $('view-finish').classList.remove('hidden');
       // mark all dots done
       state.round = TOTAL; renderDots();
       window.scrollTo({top:0});
+      clearSave();
       return;
     }
     state.round++;
@@ -453,6 +529,7 @@
     if(state.peekLeft<=0) return;
     ensureAudio();
     state.peekLeft--;
+    saveGame();
     var pg=$('peekGrid'); pg.innerHTML='';
     state.targets.forEach(function(it){
       var div=document.createElement('div'); div.className='memo-item';
@@ -488,6 +565,7 @@
   }
   window.addEventListener('resize', fitCharm);
   fitCharm();
+  restoreGame();
 })();
 </script>
 </body>

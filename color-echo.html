@@ -278,6 +278,7 @@
         <li>Tap <strong>Start</strong> and watch the colors light up.</li>
         <li>Tap the same colors in the same order.</li>
         <li>Get them all right, and the next round adds one more color.</li>
+        <li>You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</li>
       </ol>
 
       <main class="gamebox" aria-label="Color Echo game">
@@ -384,6 +385,65 @@
       var mode = "idle"; // idle | showing | player | done
       var slow = false;
 
+      var SAVE_KEY = "memory-games-save-color-echo-v1";
+
+      function saveGame() {
+        try {
+          localStorage.setItem(SAVE_KEY, JSON.stringify({
+            seq: seq, entered: entered, length: length, best: best, rounds: rounds,
+            mode: mode, slow: slow, soundOn: soundOn,
+            startLabel: startBtn.textContent,
+            startDisabled: !!startBtn.disabled,
+            againDisabled: !!againBtn.disabled
+          }));
+        } catch (e) {}
+      }
+
+      function clearSave() {
+        try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+      }
+
+      function restoreGame() {
+        try {
+          var raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return false;
+          var s = JSON.parse(raw);
+          if (!s || !Array.isArray(s.seq) || s.seq.length === 0) return false;
+          for (var i = 0; i < s.seq.length; i++) { if (KEYS.indexOf(s.seq[i]) === -1) return false; }
+          if (typeof s.length !== "number" || s.length < 3 || s.length > 9) return false;
+          if (typeof s.entered !== "number" || s.entered < 0 || s.entered > s.seq.length) return false;
+          if (s.mode !== "player" && s.mode !== "done" && s.mode !== "showing") return false;
+          seq = s.seq.slice();
+          entered = s.entered;
+          length = s.length;
+          best = typeof s.best === "number" ? s.best : 0;
+          rounds = typeof s.rounds === "number" ? s.rounds : 0;
+          slow = !!s.slow;
+          soundOn = s.soundOn !== false;
+          // Timed phase: never restore into the showing animation or a
+          // half-fired timer — re-enter at the answer phase instead.
+          mode = s.mode === "showing" ? "player" : s.mode;
+          if (mode === "player") entered = Math.min(entered, seq.length);
+          timers.forEach(function (id) { clearTimeout(id); });
+          timers = [];
+          paceBtn.textContent = slow ? "Pace: Slower" : "Pace: Gentle";
+          paceBtn.setAttribute("aria-pressed", slow ? "true" : "false");
+          soundBtn.textContent = soundOn ? "Sound: On" : "Sound: Off";
+          soundBtn.setAttribute("aria-pressed", soundOn ? "true" : "false");
+          statLength.textContent = String(seq.length);
+          statBest.textContent = String(best);
+          statRounds.textContent = String(rounds);
+          if (typeof s.startLabel === "string" && s.startLabel) startBtn.textContent = s.startLabel;
+          startBtn.disabled = typeof s.startDisabled === "boolean" ? s.startDisabled : mode === "player";
+          againBtn.disabled = typeof s.againDisabled === "boolean" ? s.againDisabled : mode !== "player";
+          if (mode === "player") { startBtn.disabled = true; againBtn.disabled = false; }
+          setPadsEnabled(mode === "player");
+          drawDots();
+          setStatus("Welcome back — your game is right where you left it. 🙂");
+          return true;
+        } catch (e) { return false; }
+      }
+
       function setStatus(msg, kind) {
         statusBox.textContent = msg;
         statusBox.className = "status" + (kind ? " " + kind : "");
@@ -392,6 +452,7 @@
         KEYS.forEach(function (k) { padEls[k].disabled = !on; });
       }
       function drawDots() {
+        saveGame();
         dotsBox.innerHTML = "";
         for (var i = 0; i < seq.length; i++) {
           var s = document.createElement("span");
@@ -458,6 +519,7 @@
             length = Math.min(length + 1, 9);
             startBtn.disabled = false;
             startBtn.textContent = "Start — next round (" + length + " colors)";
+            saveGame();
           } else {
             setStatus("That’s right. " + (seq.length - entered) + " to go.");
           }
@@ -469,6 +531,7 @@
           againBtn.disabled = false;
           startBtn.disabled = false;
           startBtn.textContent = "Start — new round (" + length + " colors)";
+          saveGame();
           later(function () {
             var eb = padEls[expected];
             eb.classList.add("lit");
@@ -487,13 +550,17 @@
         paceBtn.textContent = slow ? "Pace: Slower" : "Pace: Gentle";
         paceBtn.setAttribute("aria-pressed", slow ? "true" : "false");
         setStatus(slow ? "Slower pace — the colors will stay lit longer." : "Gentle pace — the regular speed.");
+        saveGame();
       });
       soundBtn.addEventListener("click", function () {
         soundOn = !soundOn;
         soundBtn.textContent = soundOn ? "Sound: On" : "Sound: Off";
         soundBtn.setAttribute("aria-pressed", soundOn ? "true" : "false");
         if (soundOn) { ensureAudio(); tone("green", 300); }
+        saveGame();
       });
+
+      restoreGame();
     </script>
   </body>
 </html>

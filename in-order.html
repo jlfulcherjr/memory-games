@@ -166,7 +166,7 @@ html[data-hatch-target="charm"] .charm-view{
 
   <header>
     <h1>Ten memory games,<br><em>one at a time.</em></h1>
-    <p class="lede">Made for <strong>Art</strong> — and for anyone whose memory needs a gentle workout. These are the same kind of games as <strong>Memory Match</strong>, <strong>Number Slide</strong>, and <strong>Tower of Hanoi</strong>: big buttons, plain words, and all the time in the world.</p>
+    <p class="lede">Made for <strong>Art</strong> — and for anyone whose memory needs a gentle workout. These are the same kind of games as <strong>Memory Match</strong>, <strong>Number Slide</strong>, and <strong>Tower of Hanoi</strong>: big buttons, plain words, and all the time in the world. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
     <ul class="promises">
       <li><span>✓</span> No timers</li>
       <li><span>✓</span> No losing</li>
@@ -227,12 +227,35 @@ var stage=document.getElementById('stage'),
     stageScore=document.getElementById('stage-score'),
     stageBody=document.getElementById('stage-body'),
     stageFb=document.getElementById('stage-feedback'),
-    current=null;
+    current=null,
+    currentId=null;
 
-function say(msg, good){ stageFb.textContent=msg||''; stageFb.className='feedback'+(good?' good':''); }
-function setScore(t){ stageScore.textContent=t||''; }
+function say(msg, good){ stageFb.textContent=msg||''; stageFb.className='feedback'+(good?' good':''); saveGame(); }
+function setScore(t){ stageScore.textContent=t||''; saveGame(); }
+
+var SAVE_KEY="memory-games-save-in-order-v1";
+function saveGame(){
+  try{
+    if(!currentId) return;
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ g:currentId, l:GAMES.inorder.level, n:GAMES.nummem._len||3 }));
+  }catch(e){}
+}
+function clearSave(){ try{ localStorage.removeItem(SAVE_KEY); }catch(e){} }
+function restoreGame(){
+  try{
+    var raw=localStorage.getItem(SAVE_KEY);
+    if(!raw) return false;
+    var s=JSON.parse(raw);
+    if(!s || typeof s.g!=="string" || !GAMES[s.g]) return false;
+    if(s.l===9 || s.l===12) GAMES.inorder.level=s.l;
+    if(typeof s.n==="number" && s.n>=3 && s.n<=5) GAMES.nummem._len=s.n;
+    openGame(s.g);
+    say('Welcome back — your game is right where you left it. 🙂', true);
+    return true;
+  }catch(e){ return false; }
+}
 function openGame(id){
-  var g=GAMES[id]; current=g;
+  var g=GAMES[id]; current=g; currentId=id;
   try{
     var params=new URLSearchParams(location.hash.slice(1));
     params.set('game', id);
@@ -684,6 +707,9 @@ Object.keys(GAMES).forEach(function(id){
     if(gid && GAMES[gid]) openGame(gid);
   }catch(e){}
 })();
+
+/* Save your place: if no game was picked just now, reopen the one in progress */
+if(!current) restoreGame();
 
 /* ---------- Charm: In Order 1–9 ---------- */
 (function(){

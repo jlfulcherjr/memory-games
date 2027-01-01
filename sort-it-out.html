@@ -48,6 +48,49 @@
   ];
   var PRAISE = ["Yes! Well spotted! 🌟", "That's one! 💛", "Lovely! Keep going! 🌼", "Right you are! 🎉"];
   var roundIdx = 0, found = 0, total = 0;
+  var display = [], foundFlags = [];
+
+  var SAVE_KEY = "memory-games-save-sort-it-out-v1";
+
+  function saveGame() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ r: roundIdx, d: display, f: foundFlags, fd: found }));
+    } catch (e) {}
+  }
+
+  function clearSave() {
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  }
+
+  function restoreGame() {
+    try {
+      var raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      var s = JSON.parse(raw);
+      if (!s || typeof s.r !== "number" || s.r < 0 || s.r >= ROUNDS.length) return false;
+      if (!Array.isArray(s.d) || s.d.length !== ROUNDS[s.r].items.length) return false;
+      if (!Array.isArray(s.f) || s.f.length !== s.d.length) return false;
+      if (typeof s.fd !== "number" || s.fd < 0) return false;
+      for (var k = 0; k < s.d.length; k++) {
+        if (!s.d[k] || typeof s.d[k].e !== "string" || typeof s.d[k].yes !== "boolean") return false;
+        if (typeof s.f[k] !== "boolean") return false;
+      }
+      var cnt = 0;
+      for (var j = 0; j < s.f.length; j++) if (s.f[j]) cnt++;
+      if (cnt !== s.fd) return false;
+      roundIdx = s.r;
+      display = s.d.slice();
+      foundFlags = s.f.slice();
+      found = s.fd;
+      total = ROUNDS[roundIdx].items.filter(function (i) { return i.yes; }).length;
+      if (found >= total) return false;
+      renderRound();
+      var m = document.getElementById("msg");
+      m.textContent = "Welcome back — your game is right where you left it. 🙂";
+      m.className = "msg gentle";
+      return true;
+    } catch (e) { return false; }
+  }
 
   function shuffle(a) {
     for (var i = a.length - 1; i > 0; i--) {
@@ -59,27 +102,45 @@
 
   function loadRound() {
     var r = ROUNDS[roundIdx];
+    display = shuffle(r.items.slice());
+    foundFlags = display.map(function () { return false; });
     found = 0;
     total = r.items.filter(function (i) { return i.yes; }).length;
+    renderRound();
+  }
+
+  function renderRound() {
+    saveGame();
+    var r = ROUNDS[roundIdx];
+    total = r.items.filter(function (i) { return i.yes; }).length;
     document.getElementById("task").textContent = r.ask;
-    document.getElementById("progress").textContent = "Round " + (roundIdx + 1) + " of " + ROUNDS.length + " — found 0 of " + total;
+    document.getElementById("progress").textContent = "Round " + (roundIdx + 1) + " of " + ROUNDS.length + " — found " + found + " of " + total;
     document.getElementById("msg").textContent = "";
+    document.getElementById("msg").className = "msg";
     document.getElementById("again").style.display = "none";
     var grid = document.getElementById("grid");
     grid.innerHTML = "";
-    shuffle(r.items.slice()).forEach(function (item) {
+    display.forEach(function (item, pos) {
       var b = document.createElement("button");
-      b.className = "tile";
+      b.className = "tile" + (foundFlags[pos] ? " found" : "");
       b.textContent = item.e;
-      b.onclick = function () { tap(b, item); };
+      if (foundFlags[pos]) {
+        var c = document.createElement("span");
+        c.className = "check";
+        c.textContent = "✓";
+        b.appendChild(c);
+      }
+      b.onclick = function () { tap(b, item, pos); };
       grid.appendChild(b);
     });
   }
 
-  function tap(btn, item) {
+  function tap(btn, item, pos) {
+    if (typeof pos === "number" && foundFlags[pos]) return;
     if (btn.classList.contains("found")) return;
     var msg = document.getElementById("msg");
     if (item.yes) {
+      if (typeof pos === "number") foundFlags[pos] = true;
       btn.classList.add("found");
       var c = document.createElement("span");
       c.className = "check";
@@ -88,12 +149,14 @@
       found++;
       document.getElementById("progress").textContent =
         "Round " + (roundIdx + 1) + " of " + ROUNDS.length + " — found " + found + " of " + total;
+      saveGame();
       if (found === total) {
         msg.textContent = "🎉 You found them all! Beautifully done! 🌟";
         msg.className = "msg praise";
         var again = document.getElementById("again");
         again.textContent = (roundIdx + 1 < ROUNDS.length) ? "▶ Next Round" : "▶ Play Again";
         again.style.display = "inline-block";
+        clearSave();
       } else {
         msg.textContent = PRAISE[Math.floor(Math.random() * PRAISE.length)];
         msg.className = "msg praise";
@@ -109,7 +172,7 @@
     loadRound();
   };
 
-  loadRound();
+  if (!restoreGame()) loadRound();
 </script>
 </body>
 </html>

@@ -306,7 +306,7 @@
     <div id="frame">
       <main id="gameView">
         <h1>Find the Twins</h1>
-        <p class="how">Two of these pictures are exactly the same. All the others are different. Tap the two that match. There is no timer — take all the time you like.</p>
+        <p class="how">Two of these pictures are exactly the same. All the others are different. Tap the two that match. There is no timer — take all the time you like. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
 
         <div class="progress-row">
           <span class="round-label" id="roundLabel">Round 1 of 10</span>
@@ -479,6 +479,8 @@
         var firstPick = null; // { pic, btn }
         var busy = false;
         var locked = false;
+        var tileIds = [];
+        var roundSolved = false;
 
         var roundLabel = document.getElementById("roundLabel");
         var dotsEl = document.getElementById("dots");
@@ -489,6 +491,105 @@
         var againBtn = document.getElementById("againBtn");
         var gameView = document.getElementById("gameView");
         var finishView = document.getElementById("finishView");
+
+        var SAVE_KEY = "memory-games-save-find-the-twins-v1";
+
+        function picById(id) {
+          for (var i = 0; i < PICTURES.length; i++) if (PICTURES[i].id === id) return PICTURES[i];
+          return null;
+        }
+
+        function saveGame() {
+          try {
+            var fp = -1;
+            if (firstPick) {
+              for (var i = 0; i < gridEl.children.length; i++) {
+                if (gridEl.children[i] === firstPick.btn) { fp = i; break; }
+              }
+            }
+            localStorage.setItem(SAVE_KEY, JSON.stringify({
+              round: round,
+              twinId: twin ? twin.id : null,
+              lastTwinId: lastTwinId,
+              tileIds: tileIds,
+              firstPickIdx: fp,
+              solved: roundSolved
+            }));
+          } catch (e) {}
+        }
+
+        function clearSave() {
+          try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+        }
+
+        function restoreGame() {
+          try {
+            var raw = localStorage.getItem(SAVE_KEY);
+            if (!raw) return false;
+            var s = JSON.parse(raw);
+            if (!s || typeof s.round !== "number" || s.round < 0 || s.round > TOTAL) return false;
+            var solvedSave = !!s.solved;
+            if (solvedSave && s.round < 1) return false;
+            if (!solvedSave && s.round >= TOTAL) return false;
+            var expectCount = COUNTS[solvedSave ? s.round - 1 : s.round];
+            if (!Array.isArray(s.tileIds) || s.tileIds.length !== expectCount) return false;
+            var twinPic = s.twinId ? picById(s.twinId) : null;
+            if (!twinPic) return false;
+            var twinCount = 0;
+            for (var i = 0; i < s.tileIds.length; i++) {
+              if (!picById(s.tileIds[i])) return false;
+              if (s.tileIds[i] === s.twinId) twinCount++;
+            }
+            if (twinCount !== 2) return false;
+            round = s.round;
+            twin = twinPic;
+            lastTwinId = s.lastTwinId || twin.id;
+            tileIds = s.tileIds.slice();
+            roundSolved = solvedSave;
+            // Transient flags reset — no timer or lock is ever restored,
+            // except the honest "this round is solved" board state.
+            locked = solvedSave;
+            busy = false;
+            firstPick = null;
+            finishView.hidden = true;
+            gameView.hidden = false;
+            nextBtn.hidden = !solvedSave;
+            roundLabel.textContent = "Round " + (solvedSave ? round : round + 1) + " of " + TOTAL;
+            renderDots();
+            gridEl.setAttribute("data-count", String(tileIds.length));
+            gridEl.innerHTML = "";
+            tileIds.forEach(function (id) {
+              var pic = picById(id);
+              var btn = document.createElement("button");
+              btn.type = "button";
+              btn.className = "tile";
+              btn.setAttribute("aria-label", pic.name);
+              btn.innerHTML = pic.art + '<span class="tile-name">' + pic.name + "</span>";
+              btn.addEventListener("click", function () { pick(pic, btn); });
+              gridEl.appendChild(btn);
+            });
+            if (solvedSave) {
+              nextBtn.textContent = round >= TOTAL ? "See how you did" : "Next round";
+              var btns = gridEl.querySelectorAll(".tile");
+              btns.forEach(function (b, idx) {
+                b.disabled = true;
+                if (tileIds[idx] === twin.id) b.classList.add("found");
+                else b.classList.add("dim");
+              });
+            }
+            if (!solvedSave && typeof s.firstPickIdx === "number" && s.firstPickIdx >= 0 && s.firstPickIdx < tileIds.length) {
+              var fb = gridEl.children[s.firstPickIdx];
+              var fpic = picById(tileIds[s.firstPickIdx]);
+              if (fb && fpic) {
+                firstPick = { pic: fpic, btn: fb };
+                fb.classList.add("picked");
+                fb.setAttribute("aria-pressed", "true");
+              }
+            }
+            setFeedback("Welcome back — your game is right where you left it. 🙂", "idle");
+            return true;
+          } catch (e) { return false; }
+        }
 
         // Gentle sounds, created on first tap so the device allows them.
         var audioCtx = null, masterGain = null;
@@ -545,6 +646,7 @@
         function newRound() {
           locked = false;
           busy = false;
+          roundSolved = false;
           firstPick = null;
           nextBtn.hidden = true;
           var count = COUNTS[round];
@@ -556,6 +658,7 @@
 
           var others = shuffle(PICTURES.filter(function (p) { return p.id !== twin.id; })).slice(0, count - 2);
           var tiles = shuffle([twin, twin].concat(others));
+          tileIds = tiles.map(function (p) { return p.id; });
 
           roundLabel.textContent = "Round " + (round + 1) + " of " + TOTAL;
           renderDots();
@@ -572,6 +675,7 @@
             btn.addEventListener("click", function () { pick(pic, btn); });
             gridEl.appendChild(btn);
           });
+          saveGame();
         }
 
         function pick(pic, btn) {
@@ -583,6 +687,7 @@
             btn.classList.add("picked");
             btn.setAttribute("aria-pressed", "true");
             setFeedback("You picked the " + pic.name + ". Now find the other " + pic.name + ".", "idle");
+            saveGame();
             return;
           }
 
@@ -592,12 +697,14 @@
             btn.removeAttribute("aria-pressed");
             firstPick = null;
             setFeedback("Tap the two pictures that are the same.", "idle");
+            saveGame();
             return;
           }
 
           if (pic.id === firstPick.pic.id) {
             // Found the twins.
             locked = true;
+            roundSolved = true;
             round++;
             var firstBtn = firstPick.btn;
             firstPick = null;
@@ -622,6 +729,7 @@
             }
             nextBtn.hidden = false;
             nextBtn.focus();
+            saveGame();
           } else {
             // Not a match — kind words, both tiles go back, try again.
             busy = true;
@@ -633,6 +741,7 @@
             btn.classList.add("wrong");
             playTry();
             setFeedback("Those two are different. That's okay — try again.", "try");
+            saveGame();
             setTimeout(function () {
               a.classList.remove("wrong");
               btn.classList.remove("wrong");
@@ -647,6 +756,7 @@
             gameView.hidden = true;
             finishView.hidden = false;
             againBtn.focus();
+            clearSave();
           } else {
             newRound();
           }
@@ -663,7 +773,7 @@
         restartBtn.addEventListener("click", startGame);
         againBtn.addEventListener("click", function () { ensureAudio(); startGame(); });
 
-        startGame();
+        if (!restoreGame()) startGame();
       })();
     </script>
   </body>

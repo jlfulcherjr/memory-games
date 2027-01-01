@@ -134,7 +134,7 @@ html[data-hatch-target="charm"] .back-btn{min-height:40px;padding:6px 12px;font-
   <section id="homeView">
     <div class="home-head">
       <h1>10 Gentle <span>Memory Games</span></h1>
-      <p>Pick any game below. Big pictures, big buttons.<br />No timer — take all the time you need.</p>
+      <p>Pick any game below. Big pictures, big buttons.<br />No timer — take all the time you need. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
     </div>
     <div class="share-note">📤 <strong>To send a game to a friend:</strong> send them the link to this page. All 10 games are inside this one link — they tap a game and play.</div>
     <div class="game-list" id="gameList"></div>
@@ -208,11 +208,46 @@ document.getElementById('backBtn').addEventListener('click',showHome);
 function showHome(){ homeView.hidden=false; gameView.hidden=true; state.game=null; window.scrollTo(0,0); }
 function setMsg(t,kind){ message.textContent=t; message.className='message'+(kind?' '+kind:''); }
 function renderStars(){ starsLabel.innerHTML=''; for(var i=0;i<TOTAL_ROUNDS;i++){var s=el('span',i<state.stars?'on':'off', i<state.stars?'★':'☆'); starsLabel.appendChild(s);} }
+
+var SAVE_KEY="memory-games-save-odd-one-out-v1";
+function saveGame(){
+  try{
+    if(!state.game) return;
+    localStorage.setItem(SAVE_KEY, JSON.stringify({g:state.game.id, r:state.round, s:state.stars, w:state.locked?1:0}));
+  }catch(e){}
+}
+function clearSave(){ try{ localStorage.removeItem(SAVE_KEY); }catch(e){} }
+function restoreGame(){
+  try{
+    var raw=localStorage.getItem(SAVE_KEY);
+    if(!raw) return false;
+    var s=JSON.parse(raw);
+    if(!s||typeof s.g!=="string") return false;
+    if(typeof s.r!=="number"||s.r<1||s.r>TOTAL_ROUNDS) return false;
+    if(typeof s.s!=="number"||s.s<0||s.s>TOTAL_ROUNDS) return false;
+    var g=null;
+    GAMES.forEach(function(x){ if(x.id===s.g) g=x; });
+    if(!g) return false;
+    state.game=g; state.round=s.r; state.stars=s.s;
+    homeView.hidden=true; gameView.hidden=false;
+    gameTitle.textContent=g.icon+' '+g.name;
+    renderStars();
+    if(s.w){
+      if(state.round>=TOTAL_ROUNDS){ showFinish(); }
+      else { state.round++; loadRound(); }
+    } else {
+      loadRound();
+    }
+    setMsg('Welcome back — your game is right where you left it. 🙂');
+    window.scrollTo(0,0);
+    return true;
+  }catch(e){ return false; }
+}
 function startGame(g){ state.game=g; state.round=1; state.stars=0; homeView.hidden=true; gameView.hidden=false; gameTitle.textContent=g.icon+' '+g.name; renderStars(); loadRound(); window.scrollTo(0,0); }
-function loadRound(){ state.locked=false; roundLabel.textContent=state.round+' of '+TOTAL_ROUNDS; stage.innerHTML=''; controls.innerHTML=''; PLAY[state.game.id](); }
-function winRound(text){ if(state.locked)return; state.locked=true; state.stars++; renderStars(); setMsg(text||'You did it! Well done.','good'); chime(); controls.innerHTML=''; var b=el('button','btn-next', state.round>=TOTAL_ROUNDS?'See Your Finish →':'Next Round →'); b.type='button'; b.addEventListener('click',function(){ if(state.round>=TOTAL_ROUNDS){showFinish();} else {state.round++; loadRound();} }); controls.appendChild(b); b.focus({preventScroll:true}); }
+function loadRound(){ state.locked=false; saveGame(); roundLabel.textContent=state.round+' of '+TOTAL_ROUNDS; stage.innerHTML=''; controls.innerHTML=''; PLAY[state.game.id](); }
+function winRound(text){ if(state.locked)return; state.locked=true; state.stars++; renderStars(); saveGame(); setMsg(text||'You did it! Well done.','good'); chime(); controls.innerHTML=''; var b=el('button','btn-next', state.round>=TOTAL_ROUNDS?'See Your Finish →':'Next Round →'); b.type='button'; b.addEventListener('click',function(){ if(state.round>=TOTAL_ROUNDS){showFinish();} else {state.round++; loadRound();} }); controls.appendChild(b); b.focus({preventScroll:true}); }
 function tryAgain(text){ setMsg(text||'Good try. Look again — you can do it.','try'); }
-function showFinish(){ stage.innerHTML=''; controls.innerHTML=''; setMsg('All done. You should be proud.','good'); var f=el('div','finish'); f.appendChild(el('div','big','🏆')); var h=el('h2',null,'You finished '+state.game.name+'!'); f.appendChild(h); var p=el('p',null,'You earned '+state.stars+' of '+TOTAL_ROUNDS+' stars. Great playing.'); f.appendChild(p); stage.appendChild(f); var again=el('button','btn-next','Play Again ↻'); again.type='button'; again.addEventListener('click',function(){state.round=1;state.stars=0;renderStars();loadRound();}); controls.appendChild(again); var home=el('button','btn-soft','← All Games'); home.type='button'; home.addEventListener('click',showHome); controls.appendChild(home); }
+function showFinish(){ stage.innerHTML=''; controls.innerHTML=''; setMsg('All done. You should be proud.','good'); var f=el('div','finish'); f.appendChild(el('div','big','🏆')); var h=el('h2',null,'You finished '+state.game.name+'!'); f.appendChild(h); var p=el('p',null,'You earned '+state.stars+' of '+TOTAL_ROUNDS+' stars. Great playing.'); f.appendChild(p); stage.appendChild(f); var again=el('button','btn-next','Play Again ↻'); again.type='button'; again.addEventListener('click',function(){state.round=1;state.stars=0;renderStars();loadRound();}); controls.appendChild(again); var home=el('button','btn-soft','← All Games'); home.type='button'; home.addEventListener('click',showHome); controls.appendChild(home); clearSave(); }
 function softBtn(label,fn){ var b=el('button','btn-soft',label); b.type='button'; b.addEventListener('click',fn); return b; }
 function choiceBtn(label,correct,onWin,onWrong){ var b=el('button','choice',label); b.type='button'; b.addEventListener('click',function(){ if(state.locked)return; if(correct){b.classList.add('correct'); onWin&&onWin();} else {b.classList.add('wrong'); tryAgain(); setTimeout(function(){b.classList.remove('wrong');},450); onWrong&&onWrong();} }); return b; }
 
@@ -353,10 +388,11 @@ function fitCharm(){
 window.addEventListener('resize',fitCharm);
 document.addEventListener('contextmenu',function(e){ if(document.documentElement.dataset.hatchTarget==='charm') e.preventDefault(); });
 fitCharm();
+var restoredSave=restoreGame();
 if(document.documentElement.dataset.hatchTarget==='charm'){
   var oddGame=GAMES.filter(function(g){return g.id==='odd';})[0];
   document.getElementById('backBtn').style.display='none';
-  startGame(oddGame);
+  if(!restoredSave) startGame(oddGame);
 }
 })();
 </script>

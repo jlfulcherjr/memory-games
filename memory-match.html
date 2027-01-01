@@ -442,7 +442,7 @@
     <main class="frame" id="frame">
       <div class="app-head app-only">
         <h1>Memory Match</h1>
-        <p>Flip two cards at a time and find all the matching pairs.</p>
+        <p>Flip two cards at a time and find all the matching pairs. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
       </div>
 
       <div class="difficulty app-only" role="group" aria-label="Difficulty">
@@ -565,6 +565,93 @@
         var seconds = 0;
         var started = false;
         var best = {}; /* best moves per level, this session only */
+        var deckOrder = [];
+        var matchedArr = [];
+
+        var SAVE_KEY = "memory-games-save-memory-match-v1";
+
+        function saveGame() {
+          try {
+            if (!deckOrder.length) return;
+            localStorage.setItem(SAVE_KEY, JSON.stringify({
+              level: level, deck: deckOrder, matched: matchedArr,
+              moves: moves, pairs: pairsFound, seconds: seconds, started: started
+            }));
+          } catch (e) {}
+        }
+
+        function clearSave() {
+          try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+        }
+
+        function restoreGame() {
+          try {
+            var raw = localStorage.getItem(SAVE_KEY);
+            if (!raw) return false;
+            var s = JSON.parse(raw);
+            if (!s || !LEVELS[s.level]) return false;
+            var cfg = LEVELS[s.level];
+            if (!Array.isArray(s.deck) || !Array.isArray(s.matched)) return false;
+            if (s.deck.length !== cfg.pairs * 2 || s.matched.length !== s.deck.length) return false;
+            var icons = [], matchedCount = 0, seen = {}, i, j, k;
+            for (i = 0; i < s.deck.length; i++) {
+              var icon = null;
+              for (j = 0; j < ICONS.length; j++) if (ICONS[j].name === s.deck[i]) icon = ICONS[j];
+              if (!icon) return false;
+              seen[s.deck[i]] = (seen[s.deck[i]] || 0) + 1;
+              if (seen[s.deck[i]] > 2) return false;
+              if (s.matched[i] === true) matchedCount++;
+              else if (s.matched[i] !== false) return false;
+              icons.push(icon);
+            }
+            for (k in seen) if (seen[k] !== 2) return false;
+            if (matchedCount % 2 !== 0 || matchedCount === s.deck.length) return false;
+            if (typeof s.moves !== "number" || s.moves < 0) return false;
+            level = s.level;
+            totalPairs = cfg.pairs;
+            moves = s.moves;
+            pairsFound = matchedCount / 2;
+            seconds = (typeof s.seconds === "number" && s.seconds >= 0) ? Math.floor(s.seconds) : 0;
+            started = !!s.started && pairsFound < totalPairs;
+            firstCard = null;
+            lock = false;
+            stopTimer();
+            board.style.setProperty("--cols", cfg.cols);
+            board.style.setProperty("--cols-sm", cfg.colsSm);
+            pairsVal.textContent = pairsFound + "/" + totalPairs;
+            movesVal.textContent = String(moves);
+            timeVal.textContent = fmt(seconds);
+            winOverlay.classList.remove("show");
+            deckOrder = s.deck.slice();
+            matchedArr = s.matched.slice();
+            renderBoard(icons);
+            levelBtns.forEach(function (x) { x.setAttribute("aria-pressed", x.dataset.level === level ? "true" : "false"); });
+            updateBestLine();
+            if (!IS_CHARM) bestLine.textContent = "Welcome back — your game is right where you left it. 🙂";
+            if (started) startTimer();
+            return true;
+          } catch (e) { return false; }
+        }
+
+        function renderBoard(deck) {
+          board.innerHTML = "";
+          deck.forEach(function (icon, idx) {
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "card";
+            btn.dataset.icon = icon.name;
+            btn.dataset.index = idx;
+            btn.setAttribute("aria-label", matchedArr[idx] ? icon.name : "Face-down card " + (idx + 1));
+            if (matchedArr[idx]) btn.classList.add("flipped", "matched");
+            btn.innerHTML =
+              '<span class="card-inner">' +
+                '<span class="face back">' + BACK_MARK + "</span>" +
+                '<span class="face front" style="color:' + icon.color + '">' + svgWrap(icon.body) + "</span>" +
+              "</span>";
+            btn.addEventListener("click", function () { onCard(btn, icon); });
+            board.appendChild(btn);
+          });
+        }
 
         /* ---------- Sound (Web Audio, created on first tap) ---------- */
         var actx = null, master = null;
@@ -655,21 +742,10 @@
           var picks = shuffle(ICONS.slice()).slice(0, totalPairs);
           var deck = shuffle(picks.concat(picks));
 
-          board.innerHTML = "";
-          deck.forEach(function (icon, idx) {
-            var btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = "card";
-            btn.dataset.icon = icon.name;
-            btn.setAttribute("aria-label", "Face-down card " + (idx + 1));
-            btn.innerHTML =
-              '<span class="card-inner">' +
-                '<span class="face back">' + BACK_MARK + "</span>" +
-                '<span class="face front" style="color:' + icon.color + '">' + svgWrap(icon.body) + "</span>" +
-              "</span>";
-            btn.addEventListener("click", function () { onCard(btn, icon); });
-            board.appendChild(btn);
-          });
+          deckOrder = deck.map(function (icon) { return icon.name; });
+          matchedArr = deck.map(function () { return false; });
+          renderBoard(deck);
+          saveGame();
           updateBestLine();
         }
 
@@ -693,19 +769,23 @@
           sndFlip();
 
           if (!firstCard) {
-            firstCard = { btn: btn, icon: icon };
+            firstCard = { btn: btn, icon: icon, idx: parseInt(btn.dataset.index, 10) };
             return;
           }
 
           moves++;
           movesVal.textContent = String(moves);
+          saveGame();
           var first = firstCard;
           firstCard = null;
 
           if (first.icon.name === icon.name) {
             first.btn.classList.add("matched", "just-matched");
             btn.classList.add("matched", "just-matched");
+            matchedArr[first.idx] = true;
+            matchedArr[parseInt(btn.dataset.index, 10)] = true;
             pairsFound++;
+            saveGame();
             pairsVal.textContent = pairsFound + "/" + totalPairs;
             sndMatch();
             buzz(18);
@@ -744,6 +824,7 @@
           if (!best[level] || moves < best[level]) best[level] = moves;
           updateBestLine();
           winOverlay.classList.add("show");
+          clearSave();
           sndWin();
           buzz(25);
           document.getElementById("playAgainBtn").focus();
@@ -781,7 +862,7 @@
           document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
         }
 
-        newGame();
+        if (!restoreGame()) newGame();
       })();
     </script>
   </body>

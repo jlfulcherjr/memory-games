@@ -43,7 +43,7 @@
 <div aria-hidden="true" style="text-align:center;font-size:64px;line-height:1.25;padding:14px 12px;margin:0 0 14px 0;background:#ffe8cc;border-radius:14px;">🐱</div>
 <div class="wrap">
   <h1>Picture Crossword</h1>
-  <p class="how">1. The yellow box at the top shows a picture. The word you need is the name of the picture — like 🍎 for APPLE.<br>2. Tap a white square, then tap letters on the letter board to spell the word. The game moves you to the next square by itself.<br>3. Words go across ➡️ or down ⬇️. Tap the same square twice to change direction. You can also tap a picture in the lists below the board to jump to that word.<br>4. Made a mistake? Tap the square, then tap ⌫ Clear to rub out the letter.<br>5. Tap ✔ Check any time: right letters turn green, and letters that need another look turn pink.</p>
+  <p class="how">1. The yellow box at the top shows a picture. The word you need is the name of the picture — like 🍎 for APPLE.<br>2. Tap a white square, then tap letters on the letter board to spell the word. The game moves you to the next square by itself.<br>3. Words go across ➡️ or down ⬇️. Tap the same square twice to change direction. You can also tap a picture in the lists below the board to jump to that word.<br>4. Made a mistake? Tap the square, then tap ⌫ Clear to rub out the letter.<br>5. Tap ✔ Check any time: right letters turn green, and letters that need another look turn pink.<br>6. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
   <p class="puzzleName" id="puzzleName"></p>
   <div class="curclue" id="curclue"></div>
   <div class="board" id="board"></div>
@@ -61,6 +61,49 @@
 <script>
   var PUZZLES = [{"size": 5, "grid": ["PIANO", "I#P#C", "APPLE", "N#L#A", "OCEAN"], "across": [{"n": 1, "pic": "🎹"}, {"n": 4, "pic": "🍎"}, {"n": 5, "pic": "🌊"}], "down": [{"n": 1, "pic": "🎹"}, {"n": 2, "pic": "🍎"}, {"n": 3, "pic": "🌊"}]}, {"size": 5, "grid": ["WATCH", "A#R#O", "TRAIN", "C#I#E", "HONEY"], "across": [{"n": 1, "pic": "⌚"}, {"n": 4, "pic": "🚂"}, {"n": 5, "pic": "🍯"}], "down": [{"n": 1, "pic": "⌚"}, {"n": 2, "pic": "🚂"}, {"n": 3, "pic": "🍯"}]}, {"size": 5, "grid": ["BREAD", "R#A#R", "EAGLE", "A#L#A", "DREAM"], "across": [{"n": 1, "pic": "🍞"}, {"n": 4, "pic": "🦅"}, {"n": 5, "pic": "💭"}], "down": [{"n": 1, "pic": "🍞"}, {"n": 2, "pic": "🦅"}, {"n": 3, "pic": "💭"}]}];
   var pIdx = -1, N = 0, grid = [], values = [], nums = {}, runsA = {}, runsD = {}, sel = null, marks = {};
+
+  var SAVE_KEY = "memory-games-save-picture-crossword-v1";
+
+  function saveGame() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ p: pIdx, v: values }));
+    } catch (e) {}
+  }
+
+  function clearSave() {
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  }
+
+  function restoreGame() {
+    try {
+      var raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      var s = JSON.parse(raw);
+      if (!s || typeof s.p !== "number" || s.p < 0 || s.p >= PUZZLES.length) return false;
+      var p = PUZZLES[s.p];
+      if (!Array.isArray(s.v) || s.v.length !== p.size) return false;
+      for (var r = 0; r < p.size; r++) {
+        if (!Array.isArray(s.v[r]) || s.v[r].length !== p.size) return false;
+        for (var c = 0; c < p.size; c++) {
+          var v = s.v[r][c];
+          if (typeof v !== "string" || (v !== "" && (v.length !== 1 || v < "A" || v > "Z"))) return false;
+        }
+      }
+      pIdx = s.p;
+      N = p.size; grid = p.grid;
+      values = s.v.map(function (row) { return row.slice(); });
+      marks = {}; sel = null;
+      analyze();
+      document.getElementById("puzzleName").textContent = "Puzzle " + (pIdx + 1) + " of " + PUZZLES.length;
+      buildClues();
+      var first = null;
+      for (var n in runsA) { first = { r: runsA[n][0][0], c: runsA[n][0][1], dir: "A" }; break; }
+      sel = first;
+      setMsg("Welcome back — your puzzle is right where you left it. 🙂", "gentle");
+      draw();
+      return true;
+    } catch (e) { return false; }
+  }
 
   function setMsg(t, cls) {
     var m = document.getElementById("msg");
@@ -154,6 +197,7 @@
   }
 
   function draw() {
+    saveGame();
     var board = document.getElementById("board");
     board.style.gridTemplateColumns = "repeat(" + N + ", 1fr)";
     board.style.maxWidth = (N >= 7 ? 500 : 430) + "px";
@@ -245,6 +289,7 @@
       for (var c = 0; c < N; c++)
         if (isWhite(r, c) && values[r][c] !== grid[r][c]) return;
     setMsg("🎉 You finished the crossword! Every word is right! 🌟", "praise");
+    clearSave();
   }
 
   document.getElementById("checkBtn").onclick = function () {
@@ -259,7 +304,7 @@
       }
     }
     draw();
-    if (wrong === 0 && empty === 0) setMsg("🎉 You finished the crossword! Every word is right! 🌟", "praise");
+    if (wrong === 0 && empty === 0) { setMsg("🎉 You finished the crossword! Every word is right! 🌟", "praise"); clearSave(); }
     else if (wrong > 0) setMsg("The pink squares need another look — you're doing great, keep going! 🙂", "gentle");
     else setMsg("Every letter so far is right! Just " + empty + " more square" + (empty === 1 ? "" : "s") + " to fill. 🙂", "praise");
   };
@@ -280,7 +325,7 @@
   cb.onclick = clearTap;
   letters.appendChild(cb);
 
-  loadPuzzle();
+  if (!restoreGame()) loadPuzzle();
 </script>
 </body>
 </html>

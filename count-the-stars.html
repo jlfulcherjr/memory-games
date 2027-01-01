@@ -208,7 +208,7 @@
       <div class="wrap">
         <div class="intro">
           <h1>Count the Stars</h1>
-          <p>Stars appear in the night sky. <strong>Count them</strong>, then tap “I counted them” — the stars hide, and you tap how many there were. There is <strong>no timer</strong>: take all the time you need, and tap a star to mark it once you've counted it.</p>
+          <p>Stars appear in the night sky. <strong>Count them</strong>, then tap “I counted them” — the stars hide, and you tap how many there were. There is <strong>no timer</strong>: take all the time you need, and tap a star to mark it once you've counted it. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
         </div>
 
         <section class="panel" aria-label="Count the Stars game">
@@ -265,6 +265,80 @@
         var TOTAL = 10;
         var round = 1, firstTry = 0, completed = 0;
         var count = 0, positions = [], markedOrder = [], tries = 0, phase = "idle";
+        var opts = [];
+
+        var SAVE_KEY = "memory-games-save-count-the-stars-v1";
+
+        function saveGame() {
+          try {
+            localStorage.setItem(SAVE_KEY, JSON.stringify({
+              round: round, firstTry: firstTry, completed: completed,
+              count: count, positions: positions, markedOrder: markedOrder,
+              tries: tries, phase: phase, opts: opts
+            }));
+          } catch (e) {}
+        }
+
+        function clearSave() {
+          try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+        }
+
+        function restoreGame() {
+          try {
+            var raw = localStorage.getItem(SAVE_KEY);
+            if (!raw) return false;
+            var s = JSON.parse(raw);
+            if (!s || typeof s.round !== "number" || s.round < 1 || s.round > TOTAL) return false;
+            if (["counting", "asking", "between"].indexOf(s.phase) === -1) return false;
+            if (typeof s.count !== "number" || s.count < 1 || !Array.isArray(s.positions) || s.positions.length !== s.count) return false;
+            if (!Array.isArray(s.markedOrder)) return false;
+            if (s.phase === "asking" && (!Array.isArray(s.opts) || s.opts.length === 0)) return false;
+            round = s.round;
+            firstTry = typeof s.firstTry === "number" ? s.firstTry : 0;
+            completed = typeof s.completed === "number" ? s.completed : 0;
+            count = s.count;
+            positions = s.positions;
+            markedOrder = s.markedOrder.slice();
+            tries = typeof s.tries === "number" ? s.tries : 0;
+            phase = s.phase;
+            opts = Array.isArray(s.opts) ? s.opts.slice() : [];
+            finishEl.hidden = true;
+            choices.innerHTML = "";
+            if (phase === "counting") {
+              // Safe re-entry: the stars are simply shown again for counting.
+              drawStars(true);
+              renumber();
+              choices.hidden = true;
+              hideBtn.hidden = false;
+              startBtn.hidden = true;
+            } else if (phase === "asking") {
+              // The stars were already hidden — stay in the answer phase
+              // with the same choices; never re-show a half-seen sky.
+              sky.innerHTML = '<div class="covered"><span class="big">★ ★ ★</span><span class="lbl">The stars are hiding now.</span></div>';
+              markedEl.textContent = "";
+              hideBtn.hidden = true;
+              startBtn.hidden = true;
+              opts.forEach(function (n) {
+                var b = document.createElement("button");
+                b.type = "button"; b.textContent = n;
+                b.addEventListener("click", function () { pick(n, b); });
+                choices.appendChild(b);
+              });
+              choices.hidden = false;
+            } else { // between — last round answered, waiting for Next
+              drawStars(false);
+              markedEl.textContent = "";
+              choices.hidden = true;
+              hideBtn.hidden = true;
+              startBtn.textContent = "Next stars";
+              startBtn.hidden = false;
+            }
+            updateRoundLine();
+            status.className = "status";
+            status.textContent = "Welcome back — your game is right where you left it. 🙂";
+            return true;
+          } catch (e) { return false; }
+        }
 
         function makePositions(n) {
           var cells = [];
@@ -318,6 +392,7 @@
           if (at === -1) { markedOrder.push(i); }
           else { markedOrder.splice(at, 1); b.classList.remove("counted"); b.querySelector(".badge").textContent = ""; }
           renumber();
+          saveGame();
         }
         function updateRoundLine() {
           roundEl.textContent = "Round " + Math.min(round, TOTAL) + " of " + TOTAL;
@@ -338,13 +413,14 @@
           status.className = "status";
           status.textContent = "Count the stars. Tap each star as you count it, if that helps.";
           updateRoundLine();
+          saveGame();
         }
         hideBtn.addEventListener("click", function () {
           phase = "asking";
           sky.innerHTML = '<div class="covered"><span class="big">★ ★ ★</span><span class="lbl">The stars are hiding now.</span></div>';
           markedEl.textContent = "";
           hideBtn.hidden = true;
-          var opts = shuffle([count, count + ri(1, 2), Math.max(1, count - ri(1, 2))]);
+          opts = shuffle([count, count + ri(1, 2), Math.max(1, count - ri(1, 2))]);
           opts = opts.filter(function (v, i) { return opts.indexOf(v) === i; });
           while (opts.length < 3) opts.push(count + opts.length + 2);
           choices.innerHTML = "";
@@ -357,6 +433,7 @@
           choices.hidden = false;
           status.className = "status";
           status.textContent = "How many stars were there?";
+          saveGame();
         });
         function pick(n, btn) {
           if (n === count) {
@@ -381,6 +458,7 @@
               startBtn.hidden = false;
               roundEl.textContent = "Round " + round + " of " + TOTAL;
             }
+            if (phase === "done") clearSave(); else saveGame();
           } else {
             tries++;
             btn.classList.add("wrong"); btn.disabled = true;
@@ -391,18 +469,21 @@
             drawStars(true);
             choices.hidden = true;
             hideBtn.hidden = false;
+            saveGame();
           }
         }
         startBtn.addEventListener("click", newRound);
         againBtn.addEventListener("click", function () {
           round = 1; firstTry = 0; completed = 0;
+          phase = "idle"; count = 0; positions = []; markedOrder = []; tries = 0; opts = [];
+          clearSave();
           finishEl.hidden = true;
           startBtn.hidden = false; startBtn.textContent = "New stars";
           sky.innerHTML = '<div class="startmsg">Tap “New stars” to begin.</div>';
           status.textContent = "";
           updateRoundLine();
         });
-        updateRoundLine();
+        if (!restoreGame()) updateRoundLine();
       })();
 
       /* ============ Count the Stars (Charm view) ============ */

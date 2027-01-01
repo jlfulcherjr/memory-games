@@ -25,7 +25,7 @@
 <div aria-hidden="true" style="text-align:center;font-size:64px;line-height:1.25;padding:14px 12px;margin:0 0 14px 0;background:#e6f4ea;border-radius:14px;">🔑</div>
 <div class="wrap">
   <h1>Which Two Go Together?</h1>
-  <p class="how">Some pictures belong together — like a key 🔑 and a lock 🔒. Tap one picture, then tap the picture that goes with it. Right pairs turn green. Find all 3 pairs.</p>
+  <p class="how">Some pictures belong together — like a key 🔑 and a lock 🔒. Tap one picture, then tap the picture that goes with it. Right pairs turn green. Find all 3 pairs. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
   <p class="progress" id="progress">Tap two pictures that belong together.</p>
   <div class="grid" id="grid"></div>
   <div class="msg" id="msg"></div>
@@ -40,6 +40,50 @@
   ];
   var PRAISE = ["Those two belong together! 💛", "A perfect pair! 🌟", "Yes, they go together! 🌼", "Lovely match! 🎉"];
   var setIdx = 0, firstPick = null, matchedPairs = 0, lockBoard = false;
+  var curTiles = [], matchedFlags = [];
+
+  var SAVE_KEY = "memory-games-save-go-together-v1";
+
+  function saveGame() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ s: setIdx, t: curTiles, m: matchedFlags, mp: matchedPairs }));
+    } catch (e) {}
+  }
+
+  function clearSave() {
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  }
+
+  function restoreGame() {
+    try {
+      var raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      var s = JSON.parse(raw);
+      if (!s || typeof s.s !== "number" || s.s < 0 || s.s >= SETS.length) return false;
+      if (!Array.isArray(s.t) || s.t.length !== 6) return false;
+      if (!Array.isArray(s.m) || s.m.length !== 6) return false;
+      if (typeof s.mp !== "number" || s.mp < 0 || s.mp > 3) return false;
+      for (var k = 0; k < s.t.length; k++) {
+        if (!s.t[k] || typeof s.t[k].e !== "string" || typeof s.t[k].pair !== "number") return false;
+        if (typeof s.m[k] !== "boolean") return false;
+      }
+      var cnt = 0;
+      for (var j = 0; j < s.m.length; j++) if (s.m[j]) cnt++;
+      if (cnt !== s.mp * 2) return false;
+      if (s.mp >= 3) return false;
+      setIdx = s.s;
+      curTiles = s.t.slice();
+      matchedFlags = s.m.slice();
+      matchedPairs = s.mp;
+      firstPick = null;
+      lockBoard = false;
+      renderSet();
+      var msgEl = document.getElementById("msg");
+      msgEl.textContent = "Welcome back — your game is right where you left it. 🙂";
+      msgEl.className = "msg gentle";
+      return true;
+    } catch (e) { return false; }
+  }
 
   function shuffle(a) {
     for (var i = a.length - 1; i > 0; i--) {
@@ -52,31 +96,39 @@
   function loadSet() {
     firstPick = null; matchedPairs = 0; lockBoard = false;
     var pairs = SETS[setIdx];
-    var tiles = [];
+    curTiles = [];
     pairs.forEach(function (p, pi) {
-      tiles.push({ e: p[0], pair: pi });
-      tiles.push({ e: p[1], pair: pi });
+      curTiles.push({ e: p[0], pair: pi });
+      curTiles.push({ e: p[1], pair: pi });
     });
-    shuffle(tiles);
+    shuffle(curTiles);
+    matchedFlags = curTiles.map(function () { return false; });
+    renderSet();
+  }
+
+  function renderSet() {
+    saveGame();
+    firstPick = null; lockBoard = false;
     document.getElementById("progress").textContent = "Set " + (setIdx + 1) + " of " + SETS.length + " — find the 3 pairs.";
     document.getElementById("msg").textContent = "";
+    document.getElementById("msg").className = "msg";
     document.getElementById("again").style.display = "none";
     var grid = document.getElementById("grid");
     grid.innerHTML = "";
-    tiles.forEach(function (t) {
+    curTiles.forEach(function (t, pos) {
       var b = document.createElement("button");
-      b.className = "tile";
+      b.className = "tile" + (matchedFlags[pos] ? " matched" : "");
       b.textContent = t.e;
-      b.onclick = function () { tap(b, t); };
+      b.onclick = function () { tap(b, t, pos); };
       grid.appendChild(b);
     });
   }
 
-  function tap(btn, tile) {
+  function tap(btn, tile, pos) {
     if (lockBoard || btn.classList.contains("matched")) return;
     var msg = document.getElementById("msg");
     if (firstPick === null) {
-      firstPick = { btn: btn, tile: tile };
+      firstPick = { btn: btn, tile: tile, pos: pos };
       btn.classList.add("picked");
       msg.textContent = "";
       return;
@@ -87,11 +139,14 @@
       return;
     }
     if (firstPick.tile.pair === tile.pair) {
+      if (typeof pos === "number") matchedFlags[pos] = true;
+      if (typeof firstPick.pos === "number") matchedFlags[firstPick.pos] = true;
       firstPick.btn.classList.remove("picked");
       firstPick.btn.classList.add("matched");
       btn.classList.add("matched");
       firstPick = null;
       matchedPairs++;
+      saveGame();
       if (matchedPairs === 3) {
         lockBoard = true;
         msg.textContent = "🎉 You found all 3 pairs! Beautifully done! 🌟";
@@ -99,6 +154,7 @@
         var again = document.getElementById("again");
         again.textContent = (setIdx + 1 < SETS.length) ? "▶ Next Set" : "▶ Play Again";
         again.style.display = "inline-block";
+        clearSave();
       } else {
         msg.textContent = PRAISE[Math.floor(Math.random() * PRAISE.length)];
         msg.className = "msg praise";
@@ -123,7 +179,7 @@
     loadSet();
   };
 
-  loadSet();
+  if (!restoreGame()) loadSet();
 </script>
 </body>
 </html>

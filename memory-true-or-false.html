@@ -427,7 +427,7 @@
       <!-- LOOK -->
       <section class="card phase active" id="phaseLook" aria-label="Look at the picture">
         <p class="instruction">Look at the picture.</p>
-        <p class="instruction-sub">Take all the time you want. There is no hurry.</p>
+        <p class="instruction-sub">Take all the time you want. There is no hurry. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
         <div class="scene" id="sceneLook"></div>
         <button class="big-btn" id="readyBtn" type="button">I am ready</button>
       </section>
@@ -595,6 +595,30 @@
 
       var round = 0;
       var audioCtx = null;
+
+      var SAVE_KEY = "memory-games-save-memory-true-or-false-v1";
+
+      function saveGame() {
+        try {
+          localStorage.setItem(SAVE_KEY, JSON.stringify({ r: round }));
+        } catch (e) {}
+      }
+
+      function clearSave() {
+        try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+      }
+
+      function restoreGame() {
+        try {
+          var raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return false;
+          var s = JSON.parse(raw);
+          if (!s || typeof s.r !== "number" || Math.floor(s.r) !== s.r || s.r < 0 || s.r >= ROUNDS.length) return false;
+          round = s.r;
+          startRound();
+          return true;
+        } catch (e) { return false; }
+      }
       var masterGain = null;
 
       var el = {
@@ -657,6 +681,7 @@
       }
 
       function startRound() {
+        saveGame();
         var data = ROUNDS[round];
         updateProgress();
         el.sceneLook.innerHTML = sceneHTML(data);
@@ -727,6 +752,7 @@
           for (var i = 0; i < dots.length; i++) dots[i].className = "dot done";
           el.roundLabel.textContent = "All 10 rounds finished";
           showPhase("finish");
+          clearSave();
           softChime();
           el.againBtn.focus({ preventScroll: true });
         } else {
@@ -760,7 +786,7 @@
       });
 
       fitCharm();
-      startRound();
+      if (!restoreGame()) startRound();
     </script>
   </body>
 </html>

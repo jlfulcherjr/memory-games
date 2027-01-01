@@ -28,7 +28,7 @@
 <div aria-hidden="true" style="text-align:center;font-size:64px;line-height:1.25;padding:14px 12px;margin:0 0 14px 0;background:#fdf0d5;border-radius:14px;">📜</div>
 <div class="wrap">
   <h1>Finish the Saying</h1>
-  <p class="how">Read the saying in the yellow box. The last word is missing. Tap the word below that finishes the saying. If it is right, the next saying comes by itself.</p>
+  <p class="how">Read the saying in the yellow box. The last word is missing. Tap the word below that finishes the saying. If it is right, the next saying comes by itself. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
   <p class="progress" id="progress"></p>
   <div class="card"><div class="saying" id="saying"></div></div>
   <div class="choices" id="choices"></div>
@@ -51,6 +51,43 @@
   var PRAISE = ["Lovely! 🌟", "That's right! 💛", "You remembered! 🌼", "Wonderful! 🎉", "Exactly right! 🌷"];
   var order = [], idx = 0, done = 0, locked = false;
 
+  var SAVE_KEY = "memory-games-save-finish-the-saying-v1";
+
+  function saveGame() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ o: order, i: idx, d: done }));
+    } catch (e) {}
+  }
+
+  function clearSave() {
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  }
+
+  function restoreGame() {
+    try {
+      var raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      var s = JSON.parse(raw);
+      if (!s || !Array.isArray(s.o) || s.o.length !== SAYINGS.length) return false;
+      if (typeof s.i !== "number" || s.i < 0 || s.i >= SAYINGS.length) return false;
+      if (typeof s.d !== "number" || s.d < 0 || s.d > SAYINGS.length) return false;
+      var seen = {};
+      for (var k = 0; k < s.o.length; k++) {
+        if (typeof s.o[k] !== "number" || s.o[k] < 0 || s.o[k] >= SAYINGS.length || seen[s.o[k]]) return false;
+        seen[s.o[k]] = true;
+      }
+      order = s.o.slice();
+      idx = s.i;
+      done = s.d;
+      locked = false;
+      show();
+      var m = document.getElementById("msg");
+      m.textContent = "Welcome back — your game is right where you left it. 🙂";
+      m.className = "msg gentle";
+      return true;
+    } catch (e) { return false; }
+  }
+
   function shuffle(a) {
     for (var i = a.length - 1; i > 0; i--) {
       var j = Math.floor(Math.random() * (i + 1));
@@ -60,6 +97,7 @@
   }
 
   function show() {
+    saveGame();
     locked = false;
     var s = SAYINGS[order[idx]];
     document.getElementById("progress").textContent = "Saying " + (idx + 1) + " of " + SAYINGS.length;
@@ -102,6 +140,7 @@
 
   function finish() {
     document.getElementById("progress").textContent = "All done!";
+    clearSave();
     document.getElementById("saying").textContent = "🎉 You finished all " + done + " sayings! 🎉";
     document.getElementById("choices").innerHTML = "";
     var msg = document.getElementById("msg");
@@ -120,7 +159,7 @@
     idx = 0; done = 0;
     show();
   }
-  start();
+  if (!restoreGame()) start();
 </script>
 </body>
 </html>

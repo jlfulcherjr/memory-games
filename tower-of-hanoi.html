@@ -440,7 +440,7 @@
         <button type="button" class="ctl-btn primary" id="restartBtn">New game</button>
       </div>
 
-      <p class="rules app-only"><strong>How to play:</strong> tap a peg to lift its top ring, then tap the peg where it should go. A ring can land only on an empty peg or on a bigger ring. Move the whole stack to peg 2 or peg 3 to win. Fewer rings is a quicker game; six rings takes at least 63 moves done perfectly. Keys 1, 2, 3 work too.</p>
+      <p class="rules app-only"><strong>How to play:</strong> tap a peg to lift its top ring, then tap the peg where it should go. A ring can land only on an empty peg or on a bigger ring. Move the whole stack to peg 2 or peg 3 to win. Fewer rings is a quicker game; six rings takes at least 63 moves done perfectly. Keys 1, 2, 3 work too. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
 
       <section class="keep app-only" aria-labelledby="keepTitle">
         <h2 id="keepTitle">Keep this game — play again anytime</h2>
@@ -543,6 +543,76 @@
           try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
         }
 
+        /* ---------- Save your place ---------- */
+        var SAVE_KEY = "memory-games-save-tower-of-hanoi-v1";
+
+        function saveGame() {
+          try {
+            localStorage.setItem(SAVE_KEY, JSON.stringify({
+              n: N, t: towers, m: moves, h: history,
+              e: startedAt === null ? 0 : Math.floor((Date.now() - startedAt) / 1000)
+            }));
+          } catch (e) {}
+        }
+
+        function clearSave() {
+          try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+        }
+
+        function restoreGame() {
+          try {
+            var raw = localStorage.getItem(SAVE_KEY);
+            if (!raw) return false;
+            var s = JSON.parse(raw);
+            if (!s || typeof s.n !== "number" || Math.floor(s.n) !== s.n || s.n < 3 || s.n > 6) return false;
+            if (!Array.isArray(s.t) || s.t.length !== 3) return false;
+            var seen = {}, total = 0, p, i;
+            for (p = 0; p < 3; p++) {
+              if (!Array.isArray(s.t[p])) return false;
+              for (i = 0; i < s.t[p].length; i++) {
+                var d = s.t[p][i];
+                if (typeof d !== "number" || d < 1 || d > s.n || seen[d]) return false;
+                if (i > 0 && s.t[p][i - 1] <= d) return false; /* must stack big-to-small */
+                seen[d] = true;
+                total++;
+              }
+            }
+            if (total !== s.n) return false;
+            if (s.t[1].length === s.n || s.t[2].length === s.n) return false; /* already solved */
+            if (typeof s.m !== "number" || s.m < 0) return false;
+            stopSolve();
+            stopTimer();
+            N = s.n;
+            towers = [s.t[0].slice(), s.t[1].slice(), s.t[2].slice()];
+            moves = Math.floor(s.m);
+            history = [];
+            if (Array.isArray(s.h)) {
+              for (i = 0; i < s.h.length; i++) {
+                var mv = s.h[i];
+                if (Array.isArray(mv) && mv.length === 2 && mv[0] >= 0 && mv[0] <= 2 && mv[1] >= 0 && mv[1] <= 2) {
+                  history.push([mv[0], mv[1]]);
+                }
+              }
+            }
+            selected = -1; /* a lifted ring comes back resting on its peg */
+            won = false;
+            var elapsed = (typeof s.e === "number" && s.e > 0) ? Math.floor(s.e) : 0;
+            startedAt = (moves > 0 || elapsed > 0) ? Date.now() - elapsed * 1000 : null;
+            if (startedAt !== null) {
+              timerInt = setInterval(updateTime, 250);
+              updateTime();
+            } else {
+              timeVal.textContent = "0:00";
+            }
+            winOverlay.hidden = true;
+            segBtns.forEach(function (b) { b.classList.toggle("active", parseInt(b.getAttribute("data-n"), 10) === N); });
+            ringsBtn.textContent = "Rings: " + N;
+            setMessage("Welcome back — your game is right where you left it. 🙂");
+            render();
+            return true;
+          } catch (e) { return false; }
+        }
+
         /* ---------- Game ---------- */
         function minMoves() { return Math.pow(2, N) - 1; }
 
@@ -568,6 +638,7 @@
         function setMessage(html) { messageEl.innerHTML = html; }
 
         function render() {
+          saveGame();
           for (var p = 0; p < 3; p++) {
             var tower = towers[p];
             var html = "";
@@ -635,6 +706,7 @@
             sndWin();
             buzz(25);
             render();
+            clearSave();
             return true;
           }
           return false;
@@ -766,7 +838,7 @@
           document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
         }
 
-        reset(4);
+        if (!restoreGame()) reset(4);
       })();
     </script>
   </body>

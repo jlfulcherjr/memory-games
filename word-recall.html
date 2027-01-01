@@ -310,7 +310,7 @@
 
             <div class="tip">
               <strong>A good way to play</strong>
-              <p>Say the words out loud while you look at them — hearing them helps them stick. One or two games a day is plenty. If a game feels hard, play an easier one and come back to it later.</p>
+              <p>Say the words out loud while you look at them — hearing them helps them stick. One or two games a day is plenty. If a game feels hard, play an easier one and come back to it later. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
             </div>
           </main>
 
@@ -443,6 +443,49 @@
       var rounds = {};
       var current = null;
 
+      /* ================= save your place ================= */
+      var SAVE_KEY = "memory-games-save-word-recall-v1";
+      var restoring = false;
+
+      function saveGame(){
+        try {
+          if (!current) return;
+          localStorage.setItem(SAVE_KEY, JSON.stringify({ id: current.id, rounds: rounds }));
+        } catch (e) {}
+      }
+
+      function clearSave(){
+        try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+      }
+
+      function restoreGame(){
+        try {
+          if (document.documentElement.dataset.hatchTarget) return false;
+          var raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return false;
+          var s = JSON.parse(raw);
+          if (!s || typeof s.id !== 'string' || !s.rounds || typeof s.rounds !== 'object') return false;
+          var g = null;
+          GAMES.forEach(function(x){ if (x.id === s.id) g = x; });
+          if (!g) return false;
+          var clean = {};
+          GAMES.forEach(function(x){
+            var v = s.rounds[x.id];
+            if (typeof v === 'number' && isFinite(v) && v > 0 && v < 10000) clean[x.id] = Math.floor(v);
+          });
+          if (!clean[s.id]) clean[s.id] = 1;
+          rounds = clean;
+          restoring = true;
+          openGame(g.id, false);
+          restoring = false;
+          var sEl = stageEl();
+          var note = feedback('Welcome back — your game is right where you left it. 🙂', 'soft');
+          if (sEl.firstChild) sEl.insertBefore(note, sEl.firstChild);
+          else sEl.appendChild(note);
+          return true;
+        } catch (e) { restoring = false; return false; }
+      }
+
       /* ================= navigation ================= */
       var homeView = document.getElementById('homeView');
       var gameView = document.getElementById('gameView');
@@ -492,11 +535,13 @@
         }
         window.scrollTo(0, 0);
         g.start();
+        saveGame();
         document.getElementById('backBtn').focus();
       }
 
       function goHome(){
         current = null;
+        clearSave();
         gameView.classList.remove('open');
         homeView.classList.remove('hidden');
         try { history.replaceState(null, '', location.pathname); } catch(e){}
@@ -505,8 +550,10 @@
       document.getElementById('backBtn').addEventListener('click', goHome);
 
       function setRound(id){
-        rounds[id] = (rounds[id] || 0) + 1;
+        if (!restoring) rounds[id] = (rounds[id] || 0) + 1;
+        if (!rounds[id]) rounds[id] = 1;
         document.getElementById('roundLine').textContent = 'Round ' + rounds[id] + ' — take your time.';
+        saveGame();
       }
 
       /* Shared: show items, then a "hide" button that runs next() */
@@ -982,12 +1029,14 @@
 
       /* ================= boot ================= */
       buildGrid();
-      (function(){
-        var hash = (location.hash || '').replace('#','').split('&')[0].split('=')[0];
-        var found = null;
-        GAMES.forEach(function(g){ if (g.id === hash) found = g; });
-        if (found && !document.documentElement.dataset.hatchTarget) openGame(found.id, false);
-      })();
+      if (!restoreGame()) {
+        (function(){
+          var hash = (location.hash || '').replace('#','').split('&')[0].split('=')[0];
+          var found = null;
+          GAMES.forEach(function(g){ if (g.id === hash) found = g; });
+          if (found && !document.documentElement.dataset.hatchTarget) openGame(found.id, false);
+        })();
+      }
 
       /* ================= Charm ================= */
       (function(){

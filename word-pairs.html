@@ -305,7 +305,7 @@
           <h1>Word Pairs</h1>
           <p class="lead">Some words go together. First you see the pairs, like this one:</p>
           <div class="example" id="examplePair"></div>
-          <p class="lead">Then the pairs hide, and you tap the word that goes with the one on screen. There is no timer — take all the time you like.</p>
+          <p class="lead">Then the pairs hide, and you tap the word that goes with the one on screen. There is no timer — take all the time you like. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
           <button id="btnStart" class="btn-primary" type="button">Start Playing</button>
         </section>
 
@@ -450,7 +450,9 @@
         }
         return arr;
       }
+      var screenId = "screen-start";
       function show(id) {
+        screenId = id;
         var screens = ["screen-start", "screen-learn", "screen-quiz", "screen-round", "screen-done"];
         for (var i = 0; i < screens.length; i++) $(screens[i]).hidden = screens[i] !== id;
       }
@@ -469,6 +471,78 @@
       var questions = [];       /* shuffled questions for this round */
       var qIndex = 0;
       var locked = false;
+
+      var SAVE_KEY = "memory-games-save-word-pairs-v1";
+      function saveGame() {
+        try {
+          if (screenId === "screen-start" || screenId === "screen-done") return;
+          localStorage.setItem(SAVE_KEY, JSON.stringify({
+            round: round, deck: deck, roundPairs: roundPairs,
+            questions: questions.map(function (q) { return { prompt: q.prompt, answer: q.answer, pair: q.pair }; }),
+            qIndex: qIndex, screen: screenId
+          }));
+        } catch (e) {}
+      }
+      function clearSave() {
+        try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+      }
+      function findPair(p) {
+        if (!Array.isArray(p) || p.length !== 2) return null;
+        for (var i = 0; i < ALL_PAIRS.length; i++) if (ALL_PAIRS[i][0] === p[0] && ALL_PAIRS[i][1] === p[1]) return ALL_PAIRS[i];
+        return null;
+      }
+      function restoreGame() {
+        try {
+          var raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return false;
+          var s = JSON.parse(raw);
+          if (!s || typeof s.round !== "number" || s.round < 0 || s.round >= TOTAL_ROUNDS) return false;
+          if (s.screen !== "screen-learn" && s.screen !== "screen-quiz" && s.screen !== "screen-round") return false;
+          if (!Array.isArray(s.roundPairs) || !s.roundPairs.length) return false;
+          var rp = s.roundPairs.map(findPair);
+          if (rp.indexOf(null) !== -1) return false;
+          var dk = (Array.isArray(s.deck) ? s.deck : []).map(findPair);
+          if (dk.indexOf(null) !== -1) return false;
+          var qs = [], qi2;
+          if (s.screen === "screen-quiz" || s.screen === "screen-round") {
+            if (!Array.isArray(s.questions) || !s.questions.length) return false;
+            if (typeof s.qIndex !== "number" || s.qIndex < 0 || s.qIndex >= s.questions.length) return false;
+            for (qi2 = 0; qi2 < s.questions.length; qi2++) {
+              var q = s.questions[qi2], pr = findPair(q.pair);
+              if (!pr || typeof q.prompt !== "string" || typeof q.answer !== "string") return false;
+              /* Re-link each question to the restored roundPairs entry itself,
+                 so the "pair !== q.pair" identity check in askQuestion works. */
+              var linked = pr;
+              for (var ri = 0; ri < rp.length; ri++) if (rp[ri] === pr) linked = rp[ri];
+              qs.push({ prompt: q.prompt, answer: q.answer, pair: linked });
+            }
+          }
+          round = s.round; deck = dk; roundPairs = rp; questions = qs;
+          qIndex = typeof s.qIndex === "number" ? s.qIndex : 0;
+          locked = false; /* never restore into the short answer timer */
+          if (s.screen === "screen-learn") {
+            $("roundLabel").textContent = "Round " + (round + 1) + " of " + TOTAL_ROUNDS;
+            buildDots();
+            $("learnTitle").textContent = round === 0 ? "First, look at these pairs" : "Look at these pairs";
+            $("pairList").innerHTML = roundPairs.map(pairCard).join("");
+            show("screen-learn");
+          } else if (s.screen === "screen-quiz") {
+            $("roundLabel").textContent = "Round " + (round + 1) + " of " + TOTAL_ROUNDS;
+            buildDots();
+            show("screen-quiz");
+            askQuestion(); /* lands at the start of the current question, choices re-shuffled */
+          } else {
+            $("roundLabel").textContent = "Round " + round + " of " + TOTAL_ROUNDS;
+            buildDots();
+            $("roundDoneTitle").textContent = "Round " + round + " done!";
+            $("roundDoneText").textContent = "You remembered those pairs. Well done.";
+            $("btnNext").textContent = "Round " + (round + 1) + " \u2014 Next Pairs";
+            show("screen-round");
+          }
+          $("feedback").textContent = "Welcome back — your game is right where you left it. 🙂";
+          return true;
+        } catch (e) { return false; }
+      }
 
       function buildDots() {
         var html = "";
@@ -505,6 +579,7 @@
         $("learnTitle").textContent = round === 0 ? "First, look at these pairs" : "Look at these pairs";
         $("pairList").innerHTML = roundPairs.map(pairCard).join("");
         show("screen-learn");
+        saveGame();
       }
 
       function startQuiz() {
@@ -545,6 +620,7 @@
         for (var i = 0; i < btns.length; i++) {
           btns[i].addEventListener("click", onChoice);
         }
+        saveGame();
       }
 
       function onChoice(ev) {
@@ -579,6 +655,7 @@
         if (round >= TOTAL_ROUNDS) {
           $("roundLabel").textContent = "All done";
           show("screen-done");
+          clearSave();
           chime();
           return;
         }
@@ -586,6 +663,7 @@
         $("roundDoneText").textContent = "You remembered those pairs. Well done.";
         $("btnNext").textContent = "Round " + (round + 1) + " \u2014 Next Pairs";
         show("screen-round");
+        saveGame();
       }
 
       /* ---------------- wiring ---------------- */
@@ -597,6 +675,7 @@
       $("btnNext").addEventListener("click", function () { ensureAudio(); startRound(); });
       $("btnAgain").addEventListener("click", startGame);
       document.addEventListener("pointerdown", ensureAudio, { once: true });
+      restoreGame();
 
       /* ---------------- Charm frame scaling ---------------- */
       function fitCharm() {

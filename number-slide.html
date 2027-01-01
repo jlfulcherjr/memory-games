@@ -396,7 +396,7 @@
         The old sliding puzzle: eight numbered tiles and one empty space.
         Tap a tile next to the empty space and it slides in. Work the tiles
         around until the numbers read 1 to 8 in order, with the empty space
-        in the bottom-right corner.
+        in the bottom-right corner. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.
       </p>
 
       <div class="stats" aria-label="Game progress">
@@ -497,6 +497,64 @@
         var timerId = null;
         var audioCtx = null;
 
+        var SAVE_KEY = "memory-games-save-number-slide-v1";
+
+        function saveGame() {
+          try {
+            localStorage.setItem(SAVE_KEY, JSON.stringify({
+              tiles: state.tiles, moves: state.moves, seconds: state.seconds,
+              started: state.started, history: state.history, sound: state.sound
+            }));
+          } catch (e) {}
+        }
+
+        function clearSave() {
+          try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+        }
+
+        function restoreGame() {
+          try {
+            var raw = localStorage.getItem(SAVE_KEY);
+            if (!raw) return false;
+            var s = JSON.parse(raw);
+            if (!s || !Array.isArray(s.tiles) || s.tiles.length !== 9) return false;
+            var seen = [0,0,0,0,0,0,0,0,0], i;
+            for (i = 0; i < 9; i++) {
+              if (typeof s.tiles[i] !== "number" || s.tiles[i] < 0 || s.tiles[i] > 8) return false;
+              seen[s.tiles[i]]++;
+            }
+            for (i = 0; i < 9; i++) if (seen[i] !== 1) return false;
+            var solved = true;
+            for (i = 0; i < 9; i++) if (s.tiles[i] !== SOLVED[i]) { solved = false; break; }
+            if (solved) return false;
+            if (typeof s.moves !== "number" || s.moves < 0) return false;
+            state.tiles = s.tiles.slice();
+            state.moves = Math.floor(s.moves);
+            state.seconds = (typeof s.seconds === "number" && s.seconds >= 0) ? Math.floor(s.seconds) : 0;
+            state.started = !!s.started;
+            state.won = false;
+            state.history = [];
+            if (Array.isArray(s.history)) {
+              for (i = 0; i < s.history.length; i++) {
+                var h = s.history[i];
+                if (h && Array.isArray(h.tiles) && h.tiles.length === 9 && typeof h.moves === "number") {
+                  state.history.push({ tiles: h.tiles.slice(), moves: h.moves });
+                }
+              }
+            }
+            state.sound = (s.sound !== false);
+            var sndBtns = document.querySelectorAll(".js-sound");
+            for (i = 0; i < sndBtns.length; i++) {
+              sndBtns[i].textContent = state.sound ? "Sound: On" : "Sound: Off";
+              sndBtns[i].setAttribute("aria-pressed", state.sound ? "true" : "false");
+            }
+            stopTimer();
+            render();
+            if (state.started) startTimer();
+            return true;
+          } catch (e) { return false; }
+        }
+
         function rowOf(i) { return Math.floor(i / 3); }
         function colOf(i) { return i % 3; }
         function blankIndex() { return state.tiles.indexOf(0); }
@@ -587,6 +645,7 @@
         }
 
         function render() {
+          saveGame();
           var i, v, idx;
           for (var b = 0; b < boards.length; b++) {
             var board = boards[b];
@@ -668,6 +727,7 @@
             buzz(30);
           }
           render();
+          if (state.won) clearSave();
         }
 
         function undo() {
@@ -754,7 +814,7 @@
 
         buildBoards();
         bindControls();
-        newGame();
+        if (!restoreGame()) newGame();
         fitCharm();
         window.addEventListener("resize", fitCharm);
         document.addEventListener("contextmenu", function (e) {

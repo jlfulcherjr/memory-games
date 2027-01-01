@@ -32,7 +32,7 @@
 <div aria-hidden="true" style="text-align:center;font-size:64px;line-height:1.25;padding:14px 12px;margin:0 0 14px 0;background:#ffe3ec;border-radius:14px;">🔀</div>
 <div class="wrap">
   <h1>Unscramble the Word</h1>
-  <p class="how">1. The picture shows a thing, and its name is hidden in the mixed-up letters.<br>2. Tap the yellow letter tiles in the right order to spell the word.<br>3. Tap a letter in the top boxes to send it — and every letter after it — back down, so you can change your mind.<br>4. Stuck? Tap 💡 Hint and the game puts the next right letter in place. Tap Clear to send all the letters back and start the word over.<br>5. There are 12 words. When a word is right, the next one comes by itself.</p>
+  <p class="how">1. The picture shows a thing, and its name is hidden in the mixed-up letters.<br>2. Tap the yellow letter tiles in the right order to spell the word.<br>3. Tap a letter in the top boxes to send it — and every letter after it — back down, so you can change your mind.<br>4. Stuck? Tap 💡 Hint and the game puts the next right letter in place. Tap Clear to send all the letters back and start the word over.<br>5. There are 12 words. When a word is right, the next one comes by itself.<br>6. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
   <p class="progress" id="progress"></p>
   <div class="pic" id="pic"></div>
   <div class="slots" id="slots"></div>
@@ -65,7 +65,7 @@
   ];
   var ROUNDS = 12;
   var PRAISE = ["That's right! 🌟", "Well done! 💛", "You spelled it! 🌼", "Wonderful! 🎉", "Exactly right! 🌷"];
-  var order = [], idx = 0, placed = [], tileUsed = [], locked = false;
+  var order = [], idx = 0, placed = [], tileUsed = [], tileLetters = [], locked = false;
 
   function shuffle(a) {
     for (var i = a.length - 1; i > 0; i--) {
@@ -80,6 +80,74 @@
     m.className = "msg " + (cls || "");
   }
   function cur() { return WORDS[order[idx]]; }
+
+  var SAVE_KEY = "memory-games-save-unscramble-v1";
+
+  function saveGame() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ o: order, i: idx, t: tileLetters, p: placed, u: tileUsed }));
+    } catch (e) {}
+  }
+
+  function clearSave() {
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  }
+
+  function restoreGame() {
+    try {
+      var raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      var s = JSON.parse(raw);
+      if (!s || !Array.isArray(s.o) || s.o.length !== ROUNDS) return false;
+      for (var a = 0; a < s.o.length; a++) {
+        if (typeof s.o[a] !== "number" || s.o[a] < 0 || s.o[a] >= WORDS.length || s.o.indexOf(s.o[a]) !== a) return false;
+      }
+      if (typeof s.i !== "number" || s.i < 0 || s.i >= s.o.length) return false;
+      var word = WORDS[s.o[s.i]].w;
+      if (!Array.isArray(s.t) || s.t.length !== word.length) return false;
+      if (s.t.slice().sort().join("") !== word.split("").sort().join("")) return false;
+      if (!Array.isArray(s.p) || s.p.length > word.length) return false;
+      var seen = {};
+      for (var b = 0; b < s.p.length; b++) {
+        var pl = s.p[b];
+        if (!pl || typeof pl.tile !== "number" || pl.tile < 0 || pl.tile >= s.t.length) return false;
+        if (pl.letter !== s.t[pl.tile] || seen[pl.tile]) return false;
+        seen[pl.tile] = true;
+      }
+      if (!Array.isArray(s.u) || s.u.length !== s.t.length) return false;
+      order = s.o.slice();
+      idx = s.i;
+      tileLetters = s.t.slice();
+      placed = s.p.map(function (p) { return { letter: p.letter, tile: p.tile }; });
+      tileUsed = tileLetters.map(function (_, ti) { return !!seen[ti]; });
+      locked = false;
+      // if the word was already spelled right, move on the way the game would have
+      var spelled = placed.map(function (p) { return p.letter; }).join("");
+      if (placed.length === word.length && spelled === word) {
+        idx++;
+        if (idx < order.length) { show(); return true; }
+        finish();
+        return true;
+      }
+      var item = cur();
+      document.getElementById("progress").textContent = "Word " + (idx + 1) + " of " + order.length;
+      document.getElementById("pic").textContent = item.pic;
+      var tbox = document.getElementById("tiles");
+      tbox.innerHTML = "";
+      tileLetters.forEach(function (L, i) {
+        var btn = document.createElement("button");
+        btn.className = "tile";
+        btn.id = "tile" + i;
+        btn.textContent = L;
+        btn.onclick = function () { tapTile(i, L); };
+        tbox.appendChild(btn);
+        if (tileUsed[i]) btn.classList.add("used");
+      });
+      setMsg("Welcome back — your game is right where you left it. 🙂", "gentle");
+      drawSlots();
+      return true;
+    } catch (e) { return false; }
+  }
 
   function jumble(word) {
     var letters = word.split("");
@@ -102,6 +170,7 @@
     document.getElementById("pic").textContent = item.pic;
     setMsg("", "");
     var tiles = jumble(item.w);
+    tileLetters = tiles.slice();
     tileUsed = tiles.map(function () { return false; });
     var tbox = document.getElementById("tiles");
     tbox.innerHTML = "";
@@ -117,6 +186,7 @@
   }
 
   function drawSlots() {
+    saveGame();
     var item = cur();
     var sbox = document.getElementById("slots");
     sbox.innerHTML = "";
@@ -175,6 +245,7 @@
     document.getElementById("slots").innerHTML = "";
     document.getElementById("tiles").innerHTML = "";
     setMsg("🎉 You unscrambled all " + order.length + " words! Beautiful spelling! 🌟", "praise");
+    clearSave();
     document.getElementById("again").style.display = "inline-block";
   }
 
@@ -215,7 +286,7 @@
     idx = 0;
     show();
   }
-  start();
+  if (!restoreGame()) start();
 </script>
 </body>
 </html>

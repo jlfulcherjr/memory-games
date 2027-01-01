@@ -55,6 +55,40 @@
   var POOL = ["🍎", "🍌", "🍇", "🍊", "🐶", "🐱", "🐰", "🐴", "🚗", "🚌", "🚂", "✈️", "🌹", "🌻", "🌷", "🌼", "🍓", "🍒", "🍉", "🍍", "⚽", "🏀", "🎾", "🏈", "🌞", "🌧️", "❄️", "🌈", "🎈", "🧸"];
   var order = [], idx = 0, phase = "study", locked = false;
 
+  var SAVE_KEY = "memory-games-save-what-came-before-v1";
+
+  function saveGame() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ o: order, i: idx }));
+    } catch (e) {}
+  }
+
+  function clearSave() {
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  }
+
+  function restoreGame() {
+    try {
+      var raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      var s = JSON.parse(raw);
+      if (!s || !Array.isArray(s.o) || s.o.length !== ROUNDS.length) return false;
+      if (typeof s.i !== "number" || s.i < 0 || s.i >= ROUNDS.length) return false;
+      var seen = {};
+      for (var k = 0; k < s.o.length; k++) {
+        if (typeof s.o[k] !== "number" || s.o[k] < 0 || s.o[k] >= ROUNDS.length || seen[s.o[k]]) return false;
+        seen[s.o[k]] = true;
+      }
+      order = s.o.slice();
+      idx = s.i;
+      study();
+      var m = document.getElementById("msg");
+      m.textContent = "Welcome back — your game is right where you left it. 🙂";
+      m.className = "msg gentle";
+      return true;
+    } catch (e) { return false; }
+  }
+
   function shuffle(a) {
     for (var i = a.length - 1; i > 0; i--) {
       var j = Math.floor(Math.random() * (i + 1));
@@ -76,6 +110,7 @@
   }
 
   function study() {
+    saveGame();
     phase = "study"; locked = false;
     document.getElementById("progress").textContent = "Round " + (idx + 1) + " of " + ROUNDS.length;
     document.getElementById("question").textContent = "Take a good look at the row. When you are ready, tap “Ready!”";
@@ -132,6 +167,7 @@
 
   function finish() {
     document.getElementById("progress").textContent = "All done!";
+    clearSave();
     document.getElementById("question").textContent = "🎉 You finished all " + ROUNDS.length + " rounds! 🎉";
     document.getElementById("choices").innerHTML = "";
     document.getElementById("rowbox").innerHTML = "";
@@ -160,7 +196,7 @@
     idx = 0;
     study();
   }
-  start();
+  if (!restoreGame()) start();
 </script>
 </body>
 </html>

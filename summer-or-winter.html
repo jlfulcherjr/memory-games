@@ -27,7 +27,7 @@
 <div aria-hidden="true" style="text-align:center;font-size:64px;line-height:1.25;padding:14px 12px;margin:0 0 14px 0;background:#fff3b0;border-radius:14px;">☀️</div>
 <div class="wrap">
   <h1>Summer or Winter?</h1>
-  <p class="how">Look at the picture. Does it show a summer day or a winter day? Tap the ☀️ Summer button or the ❄️ Winter button. If you are right, the next picture comes by itself.</p>
+  <p class="how">Look at the picture. Does it show a summer day or a winter day? Tap the ☀️ Summer button or the ❄️ Winter button. If you are right, the next picture comes by itself. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
   <p class="progress" id="progress"></p>
   <div class="scene" id="scene"></div>
   <div class="btns">
@@ -52,6 +52,41 @@
   ];
   var order = [], idx = 0, locked = false;
 
+  var SAVE_KEY = "memory-games-save-summer-or-winter-v1";
+
+  function saveGame() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ o: order, i: idx }));
+    } catch (e) {}
+  }
+
+  function clearSave() {
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  }
+
+  function restoreGame() {
+    try {
+      var raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      var s = JSON.parse(raw);
+      if (!s || !Array.isArray(s.o) || s.o.length !== SCENES.length) return false;
+      if (typeof s.i !== "number" || s.i < 0 || s.i >= SCENES.length) return false;
+      var seen = {};
+      for (var k = 0; k < s.o.length; k++) {
+        if (typeof s.o[k] !== "number" || s.o[k] < 0 || s.o[k] >= SCENES.length || seen[s.o[k]]) return false;
+        seen[s.o[k]] = true;
+      }
+      order = s.o.slice();
+      idx = s.i;
+      locked = false;
+      show();
+      var m = document.getElementById("msg");
+      m.textContent = "Welcome back — your game is right where you left it. 🙂";
+      m.className = "msg gentle";
+      return true;
+    } catch (e) { return false; }
+  }
+
   function shuffle(a) {
     for (var i = a.length - 1; i > 0; i--) {
       var j = Math.floor(Math.random() * (i + 1));
@@ -61,6 +96,7 @@
   }
 
   function show() {
+    saveGame();
     locked = false;
     var s = SCENES[order[idx]];
     document.getElementById("progress").textContent = "Scene " + (idx + 1) + " of " + SCENES.length;
@@ -93,6 +129,7 @@
 
   function finish() {
     document.getElementById("progress").textContent = "All done!";
+    clearSave();
     document.getElementById("scene").textContent = "🎉";
     var msg = document.getElementById("msg");
     msg.textContent = "You knew every season! Wonderful! 🌟";
@@ -112,7 +149,7 @@
     idx = 0;
     show();
   }
-  start();
+  if (!restoreGame()) start();
 </script>
 </body>
 </html>

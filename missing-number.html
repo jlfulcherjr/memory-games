@@ -357,7 +357,7 @@
   <div class="inner">
     <div class="top">
       <h1>Missing Number</h1>
-      <p class="subtitle">Look at the numbers. One is missing.<br>Tap the missing number below.</p>
+      <p class="subtitle">Look at the numbers. One is missing.<br>Tap the missing number below. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
     </div>
 
     <div class="dots" id="dots" aria-label="Progress"></div>
@@ -406,6 +406,7 @@
   var rounds = [];
   var current = null;
   var solved = false;
+  var wrongPicks = [];
   var audioCtx = null;
   var masterGain = null;
 
@@ -420,6 +421,67 @@
   var finishEl = document.getElementById('finish');
   var playAgainBtn = document.getElementById('playAgainBtn');
   var wrap = document.getElementById('wrap');
+
+  var SAVE_KEY = "memory-games-save-missing-number-v1";
+
+  function saveGame() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({
+        roundIndex: roundIndex, rounds: rounds, solved: solved, wrongPicks: wrongPicks
+      }));
+    } catch (e) {}
+  }
+
+  function clearSave() {
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  }
+
+  function restoreGame() {
+    try {
+      var raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      var s = JSON.parse(raw);
+      if (!s || typeof s.roundIndex !== "number" || s.roundIndex < 0 || s.roundIndex > 9) return false;
+      if (!Array.isArray(s.rounds) || s.rounds.length !== 10) return false;
+      for (var i = 0; i < s.rounds.length; i++) {
+        var r = s.rounds[i];
+        if (!r || !Array.isArray(r.seq) || typeof r.answer !== "number" ||
+            !Array.isArray(r.choices) || r.choices.length !== 3 ||
+            typeof r.missingIndex !== "number" || r.missingIndex < 0 || r.missingIndex >= r.seq.length) return false;
+      }
+      rounds = s.rounds;
+      roundIndex = s.roundIndex;
+      var savedWrong = Array.isArray(s.wrongPicks) ? s.wrongPicks.slice() : [];
+      var savedSolved = !!s.solved;
+      renderRound();
+      // Re-apply this round's progress on top of the fresh render.
+      wrongPicks = savedWrong;
+      wrongPicks.forEach(function (num) {
+        var all = choicesEl.querySelectorAll('.choice');
+        for (var j = 0; j < all.length; j++) {
+          if (String(all[j].textContent) === String(num)) {
+            all[j].classList.add('wrong');
+            all[j].disabled = true;
+          }
+        }
+      });
+      if (savedSolved) {
+        solved = true;
+        var all2 = choicesEl.querySelectorAll('.choice');
+        for (var k = 0; k < all2.length; k++) {
+          all2[k].disabled = true;
+          if (String(all2[k].textContent) === String(current.answer)) all2[k].classList.add('correct');
+        }
+        var mt = document.getElementById('missingTile');
+        if (mt) { mt.textContent = current.answer; mt.classList.remove('missing'); mt.classList.add('filled'); }
+        nextBtn.classList.add('show');
+      }
+      feedbackEl.textContent = 'Welcome back — your game is right where you left it. 🙂';
+      feedbackEl.className = 'feedback';
+      saveGame();
+      return true;
+    } catch (e) { return false; }
+  }
 
   function shuffle(a){
     for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; }
@@ -488,7 +550,9 @@
   }
   function renderRound(){
     solved=false;
+    wrongPicks=[];
     current = rounds[roundIndex];
+    saveGame();
     renderDots();
     roundLabel.textContent = 'Round ' + (roundIndex+1) + ' of 10';
     stepLabel.textContent = current.label ? current.label : '';
@@ -532,7 +596,10 @@
       chime();
       nextBtn.classList.add('show');
       nextBtn.focus({preventScroll:true});
+      saveGame();
     }else{
+      wrongPicks.push(num);
+      saveGame();
       btn.classList.add('wrong');
       btn.disabled=true;
       feedbackEl.textContent = tries[Math.floor(Math.random()*tries.length)];
@@ -551,6 +618,7 @@
       gameArea.classList.add('hidden');
       finishEl.classList.add('show');
       chime();
+      clearSave();
     }else{
       renderRound();
     }
@@ -577,8 +645,10 @@
     fitCharm();
   }
 
-  buildRounds();
-  renderRound();
+  if (!restoreGame()) {
+    buildRounds();
+    renderRound();
+  }
 })();
 </script>
 </body>

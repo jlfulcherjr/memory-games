@@ -37,7 +37,7 @@
 <div aria-hidden="true" style="text-align:center;font-size:64px;line-height:1.25;padding:14px 12px;margin:0 0 14px 0;background:#f3e5f5;border-radius:14px;">🔐</div>
 <div class="wrap">
   <h1>Code Breaker</h1>
-  <p class="how">1. I am thinking of a secret code: <b>4 colors</b> in a row, and every color is different.<br>2. Tap the color buttons to build your guess in the four circles. Tap a filled circle to take that color back out. Tap Clear to empty all four circles.<br>3. When your guess has 4 colors, tap ✔ Check My Guess.<br>4. I will tell you two things: how many colors are in the <b>right place</b>, and how many are the <b>right color but in the wrong place</b>. Your old guesses stay on the screen to help you.<br>5. You have 10 guesses, and there is no hurry. Tap ▶ New Game for a fresh code.</p>
+  <p class="how">1. I am thinking of a secret code: <b>4 colors</b> in a row, and every color is different.<br>2. Tap the color buttons to build your guess in the four circles. Tap a filled circle to take that color back out. Tap Clear to empty all four circles.<br>3. When your guess has 4 colors, tap ✔ Check My Guess.<br>4. I will tell you two things: how many colors are in the <b>right place</b>, and how many are the <b>right color but in the wrong place</b>. Your old guesses stay on the screen to help you.<br>5. You have 10 guesses, and there is no hurry. Tap ▶ New Game for a fresh code.<br>6. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
   <p class="progress" id="progress"></p>
   <div class="slots" id="slots"></div>
   <div class="palette" id="palette"></div>
@@ -61,7 +61,56 @@
     { name: "Purple", hex: "#7048c9" }
   ];
   var MAXG = 10;
-  var secret = [], guess = [], guesses = 0, over = false;
+  var secret = [], guess = [], guesses = 0, over = false, past = [];
+
+  var SAVE_KEY = "memory-games-save-code-breaker-v1";
+
+  function saveGame() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ s: secret, g: guess, n: guesses, p: past }));
+    } catch (e) {}
+  }
+
+  function clearSave() {
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  }
+
+  function restoreGame() {
+    try {
+      var raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      var s = JSON.parse(raw);
+      if (!s || !Array.isArray(s.s) || s.s.length !== 4) return false;
+      for (var i = 0; i < 4; i++) {
+        if (typeof s.s[i] !== "number" || s.s[i] < 0 || s.s[i] >= COLORS.length || s.s.indexOf(s.s[i]) !== i) return false;
+      }
+      if (!Array.isArray(s.g) || s.g.length > 4) return false;
+      for (var j = 0; j < s.g.length; j++) {
+        if (typeof s.g[j] !== "number" || s.g[j] < 0 || s.g[j] >= COLORS.length || s.g.indexOf(s.g[j]) !== j) return false;
+      }
+      if (typeof s.n !== "number" || s.n < 0 || s.n > MAXG) return false;
+      if (!Array.isArray(s.p) || s.p.length !== s.n) return false;
+      for (var k = 0; k < s.p.length; k++) {
+        var e = s.p[k];
+        if (!e || !Array.isArray(e.g) || e.g.length !== 4) return false;
+        for (var m = 0; m < 4; m++) {
+          if (typeof e.g[m] !== "number" || e.g[m] < 0 || e.g[m] >= COLORS.length) return false;
+        }
+        if (typeof e.e !== "number" || e.e < 0 || e.e > 4 || typeof e.c !== "number" || e.c < 0 || e.c > 4) return false;
+      }
+      secret = s.s.slice();
+      guess = s.g.slice();
+      guesses = s.n;
+      past = s.p.map(function (en) { return { g: en.g.slice(), e: en.e, c: en.c }; });
+      over = false;
+      var hist = document.getElementById("history");
+      hist.innerHTML = "";
+      past.forEach(function (en) { addHistRow(en.g, en.e, en.c); });
+      setMsg("Welcome back — your game is right where you left it. 🙂", "gentle");
+      draw();
+      return true;
+    } catch (e) { return false; }
+  }
 
   function setMsg(t, cls) {
     var m = document.getElementById("msg");
@@ -81,12 +130,14 @@
     guess = [];
     guesses = 0;
     over = false;
+    past = [];
     document.getElementById("history").innerHTML = "";
     setMsg("Make your first guess! 🙂", "gentle");
     draw();
   }
 
   function draw() {
+    saveGame();
     document.getElementById("progress").textContent = over ? "" : "Guess " + (guesses + 1) + " of " + MAXG;
     var box = document.getElementById("slots");
     box.innerHTML = "";
@@ -149,20 +200,13 @@
     return secret.map(function (i) { return COLORS[i].name; }).join(", ");
   }
 
-  document.getElementById("checkBtn").onclick = function () {
-    if (over || guess.length !== 4) return;
-    var exact = 0, colorOnly = 0;
-    for (var i = 0; i < 4; i++) {
-      if (guess[i] === secret[i]) exact++;
-      else if (secret.indexOf(guess[i]) >= 0) colorOnly++;
-    }
-    guesses++;
+  function addHistRow(gArr, exact, colorOnly) {
     var hist = document.getElementById("history");
     var row = document.createElement("div");
     row.className = "hrow";
     var pegs = document.createElement("span");
     pegs.className = "hpegs";
-    guess.forEach(function (ci) {
+    gArr.forEach(function (ci) {
       var p = document.createElement("span");
       p.className = "hpeg";
       p.style.background = COLORS[ci].hex;
@@ -175,6 +219,18 @@
     row.appendChild(pegs);
     row.appendChild(txt);
     hist.insertBefore(row, hist.firstChild);
+  }
+
+  document.getElementById("checkBtn").onclick = function () {
+    if (over || guess.length !== 4) return;
+    var exact = 0, colorOnly = 0;
+    for (var i = 0; i < 4; i++) {
+      if (guess[i] === secret[i]) exact++;
+      else if (secret.indexOf(guess[i]) >= 0) colorOnly++;
+    }
+    guesses++;
+    past.push({ g: guess.slice(), e: exact, c: colorOnly });
+    addHistRow(guess, exact, colorOnly);
     guess = [];
     if (exact === 4) {
       over = true;
@@ -186,6 +242,7 @@
       setMsg(exact + " in the right place, " + colorOnly + " right color in the wrong place. Guess again! 🙂", "gentle");
     }
     draw();
+    if (over) clearSave();
   };
 
   document.getElementById("clearBtn").onclick = function () {
@@ -197,7 +254,7 @@
   document.getElementById("newBtn").onclick = newGame;
 
   buildPalette();
-  newGame();
+  if (!restoreGame()) newGame();
 </script>
 </body>
 </html>

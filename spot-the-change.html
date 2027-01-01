@@ -256,6 +256,7 @@
             <li><span>Pick a game below and look at the picture as long as you like.</span></li>
             <li><span>Tap <strong>“Hide it and make the change.”</strong> The picture hides for a moment, then comes back with one change.</span></li>
             <li><span>Tap the thing that changed. Wrong taps are fine — just keep looking.</span></li>
+            <li><span>You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</span></li>
           </ol>
         </section>
 
@@ -522,10 +523,62 @@
       var finished = {};
       var cur = { idx: 0, round: null, phase: "look", peeks: 0, wrongs: 0 };
       var $ = function (id) { return document.getElementById(id); };
+
+      var SAVE_KEY = "memory-games-save-spot-the-change-v1";
+      function saveGame() {
+        try {
+          if (!cur.round) return;
+          localStorage.setItem(SAVE_KEY, JSON.stringify({ idx: cur.idx, round: cur.round, phase: cur.phase, peeks: cur.peeks, wrongs: cur.wrongs, finished: finished }));
+        } catch (e) {}
+      }
+      function clearSave() {
+        try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+      }
+      function restoreGame() {
+        try {
+          var raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return false;
+          var s = JSON.parse(raw);
+          if (!s || typeof s.idx !== "number" || s.idx < 0 || s.idx >= GAMES.length) return false;
+          if (!s.round || !Array.isArray(s.round.original) || !Array.isArray(s.round.changed) || !Array.isArray(s.round.answers)) return false;
+          if (s.round.original.length !== GAMES[s.idx].items.length || s.round.changed.length !== s.round.original.length) return false;
+          cur.idx = s.idx;
+          cur.round = s.round;
+          /* Never restore into the timed "cover" moment: land back on the
+             first picture ("look") instead. "guess" re-renders the changed
+             picture directly, with no timer running. */
+          cur.phase = (s.phase === "guess" || s.phase === "won") ? s.phase : "look";
+          cur.peeks = typeof s.peeks === "number" ? s.peeks : 0;
+          cur.wrongs = typeof s.wrongs === "number" ? s.wrongs : 0;
+          finished = (s.finished && typeof s.finished === "object") ? s.finished : {};
+          var g = GAMES[cur.idx];
+          $("stageKicker").textContent = "Game " + (cur.idx + 1) + " of 10";
+          $("stageTitle").textContent = g.title;
+          $("stageKind").textContent = g.kind;
+          coverEl.classList.remove("show");
+          sceneEl.style.display = "";
+          if (cur.phase === "guess") {
+            renderScene(cur.round.changed, true, onGuess);
+          } else if (cur.phase === "won") {
+            renderScene(cur.round.changed, false, null);
+            cur.round.answers.forEach(function (ai) {
+              var el = sceneEl.children[ai];
+              if (el) el.classList.add("correct");
+            });
+          } else {
+            renderScene(cur.round.original, false, null);
+          }
+          setControls(); updateProgress();
+          try { history.replaceState(null, "", "#" + g.id); } catch (e) {}
+          msgEl.textContent = "Welcome back — your game is right where you left it. 🙂";
+          return true;
+        } catch (e) { return false; }
+      }
       var sceneEl = $("scene"), msgEl = $("stageMsg"), coverEl = $("cover");
       var btnChange = $("btnChange"), btnPeek = $("btnPeek"), btnAgain = $("btnAgain"), btnNext = $("btnNext");
 
       function renderScene(items, tappable, onTap) {
+        saveGame();
         sceneEl.innerHTML = "";
         items.forEach(function (item, i) {
           var b = document.createElement("button");
@@ -597,11 +650,13 @@
             (cur.wrongs === 0 ? " First try — well spotted." : "") +
             (Object.keys(finished).length === GAMES.length ? " That is all ten games finished. Wonderful work!" : " Tap “Play this game again” for a new change, or “Next game.”");
           setControls(); updateProgress();
+          if (Object.keys(finished).length === GAMES.length) clearSave(); else saveGame();
         } else {
           cur.wrongs++;
           btn.classList.add("wrong"); btn.disabled = true;
           msgEl.innerHTML = '<span class="try">Not that one.</span> Keep looking — compare each thing with the first picture in your mind.' +
             (cur.peeks < 2 ? " You can peek at the first picture if you like." : "");
+          saveGame();
           setTimeout(function () { btn.classList.remove("wrong"); }, 450);
         }
       }
@@ -650,7 +705,7 @@
         for (var i = 0; i < GAMES.length; i++) if (h.indexOf(GAMES[i].id) !== -1) return i;
         return 0;
       }
-      loadGame(gameFromHash(), false);
+      if (!restoreGame()) loadGame(gameFromHash(), false);
       window.addEventListener("hashchange", function () {
         var i = gameFromHash();
         if (i !== cur.idx) loadGame(i, false);

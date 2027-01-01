@@ -292,7 +292,7 @@
     <div id="frame">
       <main id="gameView">
         <h1>Shape Match</h1>
-        <p class="how">Look at the big shape on top. Then tap the same shape below. There is no timer — take all the time you like.</p>
+        <p class="how">Look at the big shape on top. Then tap the same shape below. There is no timer — take all the time you like. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
 
         <div class="progress-row">
           <span class="round-label" id="roundLabel">Round 1 of 10</span>
@@ -386,6 +386,8 @@
         var target = null;
         var locked = false;
         var lastTargetId = null;
+        var optionIds = [];
+        var roundSolved = false;
 
         var roundLabel = document.getElementById("roundLabel");
         var dotsEl = document.getElementById("dots");
@@ -398,6 +400,88 @@
         var againBtn = document.getElementById("againBtn");
         var gameView = document.getElementById("gameView");
         var finishView = document.getElementById("finishView");
+
+        var SAVE_KEY = "memory-games-save-shape-match-v1";
+
+        function shapeById(id) {
+          for (var i = 0; i < SHAPES.length; i++) if (SHAPES[i].id === id) return SHAPES[i];
+          return null;
+        }
+
+        function saveGame() {
+          try {
+            localStorage.setItem(SAVE_KEY, JSON.stringify({
+              round: round,
+              targetId: target ? target.id : null,
+              lastTargetId: lastTargetId,
+              optionIds: optionIds,
+              solved: roundSolved
+            }));
+          } catch (e) {}
+        }
+
+        function clearSave() {
+          try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+        }
+
+        function restoreGame() {
+          try {
+            var raw = localStorage.getItem(SAVE_KEY);
+            if (!raw) return false;
+            var s = JSON.parse(raw);
+            if (!s || typeof s.round !== "number" || s.round < 0 || s.round > TOTAL) return false;
+            var solvedSave = !!s.solved;
+            if (!solvedSave && s.round >= TOTAL) return false;
+            if (solvedSave && s.round < 1) return false;
+            var t = s.targetId ? shapeById(s.targetId) : null;
+            if (!t) return false;
+            if (!Array.isArray(s.optionIds) || s.optionIds.length !== 4) return false;
+            var hasTarget = false;
+            for (var i = 0; i < s.optionIds.length; i++) {
+              if (!shapeById(s.optionIds[i])) return false;
+              if (s.optionIds[i] === t.id) hasTarget = true;
+            }
+            if (!hasTarget) return false;
+            round = s.round;
+            target = t;
+            lastTargetId = s.lastTargetId || t.id;
+            optionIds = s.optionIds.slice();
+            roundSolved = solvedSave;
+            locked = solvedSave;
+            finishView.hidden = true;
+            gameView.hidden = false;
+            roundLabel.textContent = "Round " + (solvedSave ? round : round + 1) + " of " + TOTAL;
+            renderDots();
+            targetShapeEl.innerHTML = shapeSVG(target);
+            targetNameEl.textContent = target.colorName + " " + target.name;
+            choicesEl.innerHTML = "";
+            optionIds.forEach(function (id) {
+              var shape = shapeById(id);
+              var btn = document.createElement("button");
+              btn.type = "button";
+              btn.className = "choice";
+              btn.setAttribute("aria-label", shape.colorName + " " + shape.name);
+              btn.innerHTML = shapeSVG(shape) + '<span class="choice-name">' + shape.colorName + " " + shape.name + "</span>";
+              btn.addEventListener("click", function () { pick(shape, btn); });
+              choicesEl.appendChild(btn);
+            });
+            if (solvedSave) {
+              var buttons = choicesEl.querySelectorAll(".choice");
+              buttons.forEach(function (b, idx) {
+                b.disabled = true;
+                if (optionIds[idx] === target.id) b.classList.add("correct");
+                else b.classList.add("dim");
+              });
+              nextBtn.textContent = round >= TOTAL ? "See how you did" : "Next shape";
+              nextBtn.hidden = false;
+              setFeedback("Welcome back — your game is right where you left it. 🙂", "good");
+            } else {
+              nextBtn.hidden = true;
+              setFeedback("Welcome back — your game is right where you left it. 🙂", "idle");
+            }
+            return true;
+          } catch (e) { return false; }
+        }
 
         // Gentle sounds, created on first tap so the device allows them.
         var audioCtx = null, masterGain = null;
@@ -453,6 +537,7 @@
 
         function newRound() {
           locked = false;
+          roundSolved = false;
           nextBtn.hidden = true;
           // Pick a target that is not the same as last round's.
           var pool = SHAPES.filter(function (s) { return s.id !== lastTargetId; });
@@ -461,6 +546,7 @@
 
           var others = shuffle(SHAPES.filter(function (s) { return s.id !== target.id; })).slice(0, 3);
           var options = shuffle([target].concat(others));
+          optionIds = options.map(function (s) { return s.id; });
 
           roundLabel.textContent = "Round " + (round + 1) + " of " + TOTAL;
           renderDots();
@@ -478,6 +564,7 @@
             btn.addEventListener("click", function () { pick(shape, btn); });
             choicesEl.appendChild(btn);
           });
+          saveGame();
         }
 
         function pick(shape, btn) {
@@ -485,6 +572,7 @@
           if (locked) return;
           if (shape.id === target.id) {
             locked = true;
+            roundSolved = true;
             round++;
             btn.classList.add("correct");
             var buttons = choicesEl.querySelectorAll(".choice");
@@ -501,6 +589,7 @@
             }
             nextBtn.hidden = false;
             nextBtn.focus();
+            saveGame();
           } else {
             playTry();
             setFeedback("Not quite. Look at the shape on top and try again.", "try");
@@ -513,6 +602,7 @@
             gameView.hidden = true;
             finishView.hidden = false;
             againBtn.focus();
+            clearSave();
           } else {
             newRound();
           }
@@ -529,7 +619,7 @@
         restartBtn.addEventListener("click", startGame);
         againBtn.addEventListener("click", function () { ensureAudio(); startGame(); });
 
-        startGame();
+        if (!restoreGame()) startGame();
       })();
     </script>
   </body>

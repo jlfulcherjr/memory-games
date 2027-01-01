@@ -613,6 +613,54 @@
       var nextPick = 0;   /* next correct item index expected */
       var praiseIdx = 0, tryIdx = 0;
 
+      var SAVE_KEY = "memory-games-save-picture-order-v1";
+
+      function saveGame() {
+        try {
+          localStorage.setItem(SAVE_KEY, JSON.stringify({
+            roundIdx: roundIdx, phase: phase, order: order.slice(), nextPick: nextPick
+          }));
+        } catch (e) {}
+      }
+
+      function clearSave() {
+        try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+      }
+
+      function restoreGame() {
+        try {
+          var raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return false;
+          var s = JSON.parse(raw);
+          if (!s || typeof s.roundIdx !== "number" || s.roundIdx < 0 || s.roundIdx >= ROUNDS.length) return false;
+          if (s.phase !== "look" && s.phase !== "play" && s.phase !== "done") return false;
+          var items = ROUNDS[s.roundIdx].items;
+          if (s.phase === "play" || s.phase === "done") {
+            if (!Array.isArray(s.order) || s.order.length !== items.length) return false;
+            var seen = {};
+            for (var i = 0; i < s.order.length; i++) {
+              if (typeof s.order[i] !== "number" || s.order[i] < 0 || s.order[i] >= items.length || seen[s.order[i]]) return false;
+              seen[s.order[i]] = true;
+            }
+            if (typeof s.nextPick !== "number" || s.nextPick < 0 || s.nextPick > items.length) return false;
+            if (s.phase === "done" && s.nextPick !== items.length) return false;
+          }
+          roundIdx = s.roundIdx;
+          if (s.phase === "look") {
+            showLook();
+            el.message.textContent = "Welcome back — your game is right where you left it. 🙂 " +
+              (document.documentElement.dataset.hatchTarget === "charm"
+                ? storySentence(ROUNDS[roundIdx].items)
+                : "Look at the story. " + storySentence(ROUNDS[roundIdx].items));
+            return true;
+          }
+          showPlay({ order: s.order.slice(), nextPick: s.nextPick });
+          if (s.phase === "done") showRoundDone();
+          el.message.textContent = "Welcome back — your game is right where you left it. 🙂";
+          return true;
+        } catch (e) { return false; }
+      }
+
       var el = {
         roundLabel: document.getElementById("roundLabel"),
         dots: document.getElementById("dots"),
@@ -684,13 +732,19 @@
         el.controls.innerHTML = "";
         el.controls.appendChild(btn("I'm Ready — Mix Them Up", "btn-primary", showPlay));
         renderDots();
+        saveGame();
       }
 
-      function showPlay() {
+      function showPlay(saved) {
         phase = "play";
-        nextPick = 0;
         var round = ROUNDS[roundIdx];
-        order = shuffle(round.items.length);
+        if (saved && Array.isArray(saved.order)) {
+          order = saved.order.slice();
+          nextPick = saved.nextPick;
+        } else {
+          nextPick = 0;
+          order = shuffle(round.items.length);
+        }
         el.message.textContent = "Now the pictures are all mixed up. Tap the picture that comes first.";
         el.cards.innerHTML = "";
         order.forEach(function (itemIdx) {
@@ -705,6 +759,17 @@
           card.addEventListener("click", function () { ensureAudio(); pick(card, itemIdx); });
           el.cards.appendChild(card);
         });
+        if (saved && nextPick > 0) {
+          var built = el.cards.children;
+          for (var ci = 0; ci < built.length; ci++) {
+            var cItem = parseInt(built[ci].dataset.item, 10);
+            if (cItem < nextPick) {
+              built[ci].classList.add("picked");
+              built[ci].disabled = true;
+              built[ci].querySelector(".badge").textContent = cItem + 1;
+            }
+          }
+        }
         el.controls.innerHTML = "";
         el.controls.appendChild(btn("Start Over", "btn-quiet", function () {
           nextPick = 0;
@@ -715,8 +780,10 @@
             c.querySelector(".badge").textContent = "";
           });
           el.message.textContent = "Okay — starting this round over. Tap the picture that comes first.";
+          saveGame();
         }));
         el.controls.appendChild(btn("See the Story Again", "btn-quiet", showLook));
+        saveGame();
       }
 
       function pick(card, itemIdx) {
@@ -735,6 +802,7 @@
             chime();
             el.message.textContent = PRAISE[praiseIdx++ % PRAISE.length] +
               " Now tap picture number " + (nextPick + 1) + ".";
+            saveGame();
           }
         } else {
           softNo();
@@ -757,6 +825,7 @@
           else { roundIdx++; showLook(); }
         }));
         renderDots();
+        saveGame();
       }
 
       function showFinish() {
@@ -769,6 +838,7 @@
         }
         el.roundLabel.textContent = "All 10 rounds finished";
         el.finish.hidden = false;
+        clearSave();
       }
 
       document.getElementById("playAgain").addEventListener("click", function () {
@@ -793,7 +863,7 @@
         document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
       }
 
-      showLook();
+      if (!restoreGame()) showLook();
     </script>
   </body>
 </html>

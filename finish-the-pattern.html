@@ -88,7 +88,7 @@ html[data-hatch-target="charm"] #charm{display:block;position:fixed;left:50%;top
   <section class="card" id="start">
     <div class="badge">★ Gentle game • No timer • For Art</div>
     <h1>Finish the <span>Pattern</span></h1>
-    <p class="lede">A row of shapes repeats in a pattern — and the last one is missing. Look at the row, say it out loud, and tap what comes next.</p>
+    <p class="lede">A row of shapes repeats in a pattern — and the last one is missing. Look at the row, say it out loud, and tap what comes next. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
     <div class="example" aria-hidden="true">
       <div class="example-label">Example</div>
       <div class="seq">
@@ -158,9 +158,27 @@ var audioCtx=null;
 function chime(){ try{ if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)(); if(audioCtx.state==='suspended') audioCtx.resume(); var t=audioCtx.currentTime; [523.25,659.25,783.99].forEach(function(f,i){ var o=audioCtx.createOscillator(),g=audioCtx.createGain(); o.type='sine'; o.frequency.value=f; g.gain.setValueAtTime(0.0001,t+i*0.09); g.gain.exponentialRampToValueAtTime(0.18,t+i*0.09+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t+i*0.09+0.35); o.connect(g); g.connect(audioCtx.destination); o.start(t+i*0.09); o.stop(t+i*0.09+0.4); }); }catch(e){} }
 
 var idx=0,score=0,answered=false;
+var SAVE_KEY = "memory-games-save-finish-the-pattern-v1";
+function saveGame(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify({i:idx,s:score})); }catch(e){} }
+function clearSave(){ try{ localStorage.removeItem(SAVE_KEY); }catch(e){} }
+function restoreGame(){
+  try{
+    var raw=localStorage.getItem(SAVE_KEY); if(!raw) return false;
+    var sv=JSON.parse(raw);
+    if(!sv||typeof sv.i!=="number"||sv.i<0||sv.i>=ROUNDS.length) return false;
+    if(typeof sv.s!=="number"||sv.s<0||sv.s>sv.i) return false;
+    idx=sv.i; score=sv.s;
+    document.getElementById('start').style.display='none';
+    document.getElementById('done').style.display='none';
+    document.getElementById('game').style.display='block';
+    render();
+    return true;
+  }catch(e){ return false; }
+}
 var seqEl=document.getElementById('seq'),chEl=document.getElementById('choices'),fb=document.getElementById('feedback'),nextBtn=document.getElementById('nextBtn');
 function startGame(){ idx=0; score=0; document.getElementById('start').style.display='none'; document.getElementById('done').style.display='none'; document.getElementById('game').style.display='block'; render(); }
 function render(){
+  saveGame();
   answered=false; var r=ROUNDS[idx];
   document.getElementById('roundLabel').textContent='Round '+(idx+1)+' of 10';
   document.getElementById('stars').textContent='★'.repeat(score)+'☆'.repeat(10-score)+' '+score+' / 10';
@@ -183,9 +201,10 @@ function pick(c,btn,r){
     chEl.querySelectorAll('button').forEach(function(b){b.disabled=true;});
   } else { btn.className='choice wrong'; fb.className='feedback show try'; fb.innerHTML='<b>Not quite — try again.</b><br>Say the pattern out loud and pick a different one. No rush.'; setTimeout(function(){if(!answered)btn.className='choice';},1100); }
 }
-nextBtn.addEventListener('click',function(){ if(idx<9){idx++; render();} else { document.getElementById('game').style.display='none'; var d=document.getElementById('done'); d.style.display='block'; document.getElementById('doneText').textContent='You finished all 10 patterns and got '+score+' right first try. Play again anytime — it is always here.'; } });
+nextBtn.addEventListener('click',function(){ if(idx<9){idx++; render();} else { document.getElementById('game').style.display='none'; var d=document.getElementById('done'); d.style.display='block'; clearSave(); document.getElementById('doneText').textContent='You finished all 10 patterns and got '+score+' right first try. Play again anytime — it is always here.'; } });
 document.getElementById('playBtn').addEventListener('click',startGame);
 document.getElementById('againBtn').addEventListener('click',startGame);
+restoreGame();
 
 /* Charm */
 (function(){
