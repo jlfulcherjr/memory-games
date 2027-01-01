@@ -35,6 +35,8 @@
   button.clue .cpic { font-size: 30px; vertical-align: middle; }
   .msg { font-size: 24px; text-align: center; min-height: 34px; margin: 14px 0 6px; font-weight: 600; }
   .praise { color: #2a9d5f; }
+  .save-choice { background: #fff8e6; border: 3px solid #e0a800; border-radius: 16px; padding: 18px 16px; text-align: center; font-size: 24px; font-weight: 700; margin: 0 auto 14px; max-width: 560px; }
+  .save-choice p { margin: 0 0 14px; }
   .gentle { color: #8a6d00; }
 </style>
 </head>
@@ -43,7 +45,15 @@
 <div aria-hidden="true" style="text-align:center;font-size:64px;line-height:1.25;padding:14px 12px;margin:0 0 14px 0;background:#ffe8cc;border-radius:14px;">🐱</div>
 <div class="wrap">
   <h1>Picture Crossword</h1>
-  <p class="how">1. The yellow box at the top shows a picture. The word you need is the name of the picture — like 🍎 for APPLE.<br>2. Tap a white square, then tap letters on the letter board to spell the word. The game moves you to the next square by itself.<br>3. Words go across ➡️ or down ⬇️. Tap the same square twice to change direction. You can also tap a picture in the lists below the board to jump to that word.<br>4. Made a mistake? Tap the square, then tap ⌫ Clear to rub out the letter.<br>5. Tap ✔ Check any time: right letters turn green, and letters that need another look turn pink.<br>6. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
+  <p class="how">1. The yellow box at the top shows a picture. The word you need is the name of the picture — like 🍎 for APPLE.<br>2. Tap a white square, then tap letters on the letter board to spell the word. The game moves you to the next square by itself.<br>3. Words go across ➡️ or down ⬇️. Tap the same square twice to change direction. You can also tap a picture in the lists below the board to jump to that word.<br>4. Made a mistake? Tap the square, then tap ⌫ Clear to rub out the letter.<br>5. Tap ✔ Check any time: right letters turn green, and letters that need another look turn pink.<br>6. You can stop any time. When you come back, the game will ask: Continue Game or Start New Game.</p>
+  <div id="saveChoice" class="save-choice" hidden>
+    <p>You have a game in progress</p>
+    <div class="btnrow">
+      <button class="big green" id="continueBtn" type="button">Continue Game</button>
+      <button class="big" id="startNewBtn" type="button">Start New Game</button>
+    </div>
+  </div>
+  <div id="gameArea">
   <p class="puzzleName" id="puzzleName"></p>
   <div class="curclue" id="curclue"></div>
   <div class="board" id="board"></div>
@@ -56,6 +66,7 @@
   <div class="clues">
     <div class="col"><h2>Across ➡️</h2><div id="cluesA"></div></div>
     <div class="col"><h2>Down ⬇️</h2><div id="cluesD"></div></div>
+  </div>
   </div>
 </div>
 <script>
@@ -325,7 +336,32 @@
   cb.onclick = clearTap;
   letters.appendChild(cb);
 
-  if (!restoreGame()) loadPuzzle();
+  function hasValidSave() {
+    try {
+      var raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      JSON.parse(raw);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  if (hasValidSave()) {
+    var saveChoiceEl = document.getElementById("saveChoice");
+    var gameAreaEl = document.getElementById("gameArea");
+    saveChoiceEl.hidden = false;
+    gameAreaEl.hidden = true;
+    document.getElementById("continueBtn").onclick = function () {
+      saveChoiceEl.hidden = true;
+      gameAreaEl.hidden = false;
+      if (!restoreGame()) loadPuzzle();
+    };
+    document.getElementById("startNewBtn").onclick = function () {
+      saveChoiceEl.hidden = true;
+      gameAreaEl.hidden = false;
+      clearSave();
+      loadPuzzle();
+    };
+  } else if (!restoreGame()) loadPuzzle();
 </script>
 </body>
 </html>

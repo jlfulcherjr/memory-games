@@ -257,6 +257,23 @@
         .card.just-matched .card-inner { animation: none; }
       }
 
+      .save-choice {
+        background: var(--panel);
+        border: 2px solid var(--panel-line);
+        border-radius: 20px;
+        padding: 20px 22px;
+        text-align: center;
+        margin: 0 auto 18px;
+        box-shadow: var(--shadow);
+      }
+      .save-choice p { font-size: 1.4rem; font-weight: 800; margin: 0 0 14px; }
+      .save-choice button {
+        display: block; width: 100%; min-height: 60px; margin: 10px 0;
+        border: 0; border-radius: 16px; font-size: 1.25rem; font-weight: 800; padding: 14px 20px;
+      }
+      .save-choice .continue-btn { background: var(--seg-on); color: var(--seg-on-ink); }
+      .save-choice .new-btn-choice { background: var(--accent); color: var(--accent-ink); }
+
       .best-line {
         text-align: center;
         color: var(--ink-soft);
@@ -442,7 +459,13 @@
     <main class="frame" id="frame">
       <div class="app-head app-only">
         <h1>Memory Match</h1>
-        <p>Flip two cards at a time and find all the matching pairs. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
+        <p>Flip two cards at a time and find all the matching pairs. You can stop any time. When you come back, the game will ask: Continue Game or Start New Game.</p>
+      </div>
+
+      <div class="save-choice" id="saveChoice" style="display:none">
+        <p>You have a game in progress</p>
+        <button type="button" class="continue-btn" id="saveContinueBtn">Continue Game</button>
+        <button type="button" class="new-btn-choice" id="saveNewBtn">Start New Game</button>
       </div>
 
       <div class="difficulty app-only" role="group" aria-label="Difficulty">
@@ -862,7 +885,34 @@
           document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
         }
 
-        if (!restoreGame()) newGame();
+        function hasValidSave() {
+          try {
+            var raw = localStorage.getItem(SAVE_KEY);
+            if (!raw) return false;
+            JSON.parse(raw);
+            return true;
+          } catch (e) { return false; }
+        }
+        function showSaveChoice() {
+          var box = document.getElementById("saveChoice");
+          if (box) box.style.display = "block";
+        }
+        function hideSaveChoice() {
+          var box = document.getElementById("saveChoice");
+          if (box) box.style.display = "none";
+        }
+        document.getElementById("saveContinueBtn").addEventListener("click", function () {
+          hideSaveChoice();
+          if (!restoreGame()) newGame();
+        });
+        document.getElementById("saveNewBtn").addEventListener("click", function () {
+          hideSaveChoice();
+          clearSave();
+          newGame();
+        });
+        hideSaveChoice();
+        if (hasValidSave()) showSaveChoice();
+        else if (!restoreGame()) newGame();
       })();
     </script>
   </body>

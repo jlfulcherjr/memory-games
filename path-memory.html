@@ -132,6 +132,12 @@
 
       /* ---------- Game shell ---------- */
       .hidden{ display:none !important; }
+      .save-choice{
+        background:var(--surface); border:3px solid var(--accent); border-radius:var(--radius);
+        box-shadow:var(--shadow); padding:20px 16px; text-align:center; margin-top:18px;
+      }
+      .save-choice p{ font-size:1.4rem; font-weight:700; margin:0 0 14px; }
+      .save-choice .btn{ margin:6px; }
       .backbtn{
         background:var(--surface); color:var(--ink); border:1px solid var(--line);
         border-radius:999px; padding:10px 20px; font-weight:700; box-shadow:var(--shadow);
@@ -279,6 +285,11 @@
     <!-- ======================= APP VIEW ======================= -->
     <div class="app-view">
       <div class="wrap">
+        <div id="saveChoice" class="save-choice" hidden>
+          <p>You have a game in progress</p>
+          <button class="btn primary" id="continueBtn" type="button">Continue Game</button>
+          <button class="btn" id="startNewBtn" type="button">Start New Game</button>
+        </div>
 
         <!-- HOME -->
         <section id="view-home">
@@ -288,7 +299,7 @@
           </header>
           <div class="promise">
             <span class="dot" aria-hidden="true"></span>
-            <p><strong>Take your time.</strong> There is no clock, no score to beat, and no way to lose. Every game can be watched or shown again — just tap <strong>Show Me Again</strong>. Getting one wrong only means we look once more, together. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
+            <p><strong>Take your time.</strong> There is no clock, no score to beat, and no way to lose. Every game can be watched or shown again — just tap <strong>Show Me Again</strong>. Getting one wrong only means we look once more, together. You can stop any time. When you come back, the game will ask: Continue Game or Start New Game.</p>
           </div>
 
           <div class="grid" id="gameGrid" role="list"></div>
@@ -398,6 +409,16 @@
 
       function clearSave(){
         try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+      }
+
+      function hasValidSave(){
+        try {
+          if (document.documentElement.dataset.hatchTarget) return false;
+          const raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return false;
+          JSON.parse(raw);
+          return true;
+        } catch (e) { return false; }
       }
 
       function restoreGame(){
@@ -979,6 +1000,20 @@
       (function(){
         const m = (location.hash || "").match(/^#\/([a-z-]+)$/);
         if(m && GAMES.some(g => g.id === m[1])) routeFromHash();
+        else if(hasValidSave()){
+          const saveChoiceEl = document.getElementById("saveChoice");
+          saveChoiceEl.hidden = false;
+          homeView.classList.add("hidden");
+          document.getElementById("continueBtn").addEventListener("click", () => {
+            saveChoiceEl.hidden = true;
+            restoreGame();
+          });
+          document.getElementById("startNewBtn").addEventListener("click", () => {
+            saveChoiceEl.hidden = true;
+            clearSave();
+            homeView.classList.remove("hidden");
+          });
+        }
         else restoreGame();
       })();
 

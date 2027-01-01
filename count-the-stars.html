@@ -152,6 +152,13 @@
       .btn.secondary { background: var(--surface); color: var(--accent); }
       .btn:disabled { opacity: 0.45; cursor: default; }
 
+      .savechoice {
+        background: var(--surface-2); border: 3px solid var(--accent); border-radius: 16px;
+        padding: 16px; margin: 0 0 16px; text-align: center;
+      }
+      .savechoice p { font-size: 24px; font-weight: 700; margin: 0 0 12px; }
+      .savechoice .controls { justify-content: center; margin-top: 0; }
+
       .finish {
         text-align: center; padding: 14px 6px 4px;
       }
@@ -208,10 +215,17 @@
       <div class="wrap">
         <div class="intro">
           <h1>Count the Stars</h1>
-          <p>Stars appear in the night sky. <strong>Count them</strong>, then tap “I counted them” — the stars hide, and you tap how many there were. There is <strong>no timer</strong>: take all the time you need, and tap a star to mark it once you've counted it. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
+          <p>Stars appear in the night sky. <strong>Count them</strong>, then tap “I counted them” — the stars hide, and you tap how many there were. There is <strong>no timer</strong>: take all the time you need, and tap a star to mark it once you've counted it. You can stop any time. When you come back, the game will ask: Continue Game or Start New Game.</p>
         </div>
 
         <section class="panel" aria-label="Count the Stars game">
+          <div class="savechoice" id="saveChoice" style="display:none;">
+            <p>You have a game in progress</p>
+            <div class="controls">
+              <button class="btn" id="cs-continue">Continue Game</button>
+              <button class="btn secondary" id="cs-startnew">Start New Game</button>
+            </div>
+          </div>
           <p class="roundline"><span id="cs-round">Round 1 of 10</span><span class="earned" id="cs-earned"></span></p>
           <div class="sky" id="cs-sky"><div class="startmsg">Tap “New stars” to begin.</div></div>
           <p class="marked" id="cs-marked"></p>
@@ -483,7 +497,30 @@
           status.textContent = "";
           updateRoundLine();
         });
-        if (!restoreGame()) updateRoundLine();
+        function hasValidSave() {
+          try {
+            var raw = localStorage.getItem(SAVE_KEY);
+            if (!raw) return false;
+            JSON.parse(raw);
+            return true;
+          } catch (e) { return false; }
+        }
+
+        if (hasValidSave()) {
+          var saveChoiceBox = $("saveChoice");
+          saveChoiceBox.style.display = "block";
+          $("cs-continue").addEventListener("click", function () {
+            saveChoiceBox.style.display = "none";
+            if (!restoreGame()) updateRoundLine();
+          });
+          $("cs-startnew").addEventListener("click", function () {
+            saveChoiceBox.style.display = "none";
+            // Nothing has started yet, so clearing the save leaves the
+            // game exactly as it looks on a first visit.
+            clearSave();
+            updateRoundLine();
+          });
+        } else if (!restoreGame()) updateRoundLine();
       })();
 
       /* ============ Count the Stars (Charm view) ============ */

@@ -40,6 +40,9 @@ body{margin:0;font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,Robot
 button{min-height:44px;font-family:inherit}
 .app{max-width:700px;margin:0 auto;padding:20px 18px 32px}
 [hidden]{display:none !important}
+.save-choice{background:var(--card);border:3px solid var(--teal);border-radius:20px;padding:20px 16px;text-align:center;margin-bottom:16px}
+.save-choice p{font-size:24px;font-weight:800;margin:0 0 14px}
+.save-choice .btn-next{margin:6px}
 
 /* HOME */
 .home-head{text-align:center;padding:4px 4px 6px}
@@ -130,11 +133,16 @@ html[data-hatch-target="charm"] .back-btn{min-height:40px;padding:6px 12px;font-
 <a href="index.html" style="display:block;text-align:center;font-size:24px;font-weight:bold;padding:18px 12px;margin:0 0 14px 0;background:#123140;color:#ffffff;text-decoration:none;">← Back to Games Menu</a>
 <div aria-hidden="true" style="text-align:center;font-size:52px;line-height:1.25;padding:14px 12px;margin:0 0 14px 0;background:#ffe8cc;border-radius:14px;">🍎🍐</div>
 <main class="app" id="app">
+  <div id="saveChoice" class="save-choice" hidden>
+    <p>You have a game in progress</p>
+    <button class="btn-next" id="continueBtn" type="button">Continue Game</button>
+    <button class="btn-next" id="startNewBtn" type="button">Start New Game</button>
+  </div>
   <!-- HOME -->
   <section id="homeView">
     <div class="home-head">
       <h1>10 Gentle <span>Memory Games</span></h1>
-      <p>Pick any game below. Big pictures, big buttons.<br />No timer — take all the time you need. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
+      <p>Pick any game below. Big pictures, big buttons.<br />No timer — take all the time you need. You can stop any time. When you come back, the game will ask: Continue Game or Start New Game.</p>
     </div>
     <div class="share-note">📤 <strong>To send a game to a friend:</strong> send them the link to this page. All 10 games are inside this one link — they tap a game and play.</div>
     <div class="game-list" id="gameList"></div>
@@ -388,11 +396,33 @@ function fitCharm(){
 window.addEventListener('resize',fitCharm);
 document.addEventListener('contextmenu',function(e){ if(document.documentElement.dataset.hatchTarget==='charm') e.preventDefault(); });
 fitCharm();
-var restoredSave=restoreGame();
-if(document.documentElement.dataset.hatchTarget==='charm'){
-  var oddGame=GAMES.filter(function(g){return g.id==='odd';})[0];
-  document.getElementById('backBtn').style.display='none';
-  if(!restoredSave) startGame(oddGame);
+function hasValidSave(){
+  try{
+    var raw=localStorage.getItem(SAVE_KEY);
+    if(!raw) return false;
+    JSON.parse(raw);
+    return true;
+  }catch(e){ return false; }
+}
+var isCharm=document.documentElement.dataset.hatchTarget==='charm';
+var oddGame=GAMES.filter(function(g){return g.id==='odd';})[0];
+if(isCharm) document.getElementById('backBtn').style.display='none';
+if(hasValidSave()){
+  var saveChoiceEl=document.getElementById('saveChoice');
+  saveChoiceEl.hidden=false;
+  homeView.hidden=true;
+  document.getElementById('continueBtn').addEventListener('click',function(){
+    saveChoiceEl.hidden=true;
+    if(!restoreGame()){ if(isCharm) startGame(oddGame); else showHome(); }
+  });
+  document.getElementById('startNewBtn').addEventListener('click',function(){
+    saveChoiceEl.hidden=true;
+    clearSave();
+    if(isCharm) startGame(oddGame); else showHome();
+  });
+} else {
+  var restoredSave=restoreGame();
+  if(isCharm && !restoredSave) startGame(oddGame);
 }
 })();
 </script>

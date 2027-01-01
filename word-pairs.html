@@ -148,6 +148,23 @@
         margin-top: auto;
       }
       .btn-primary:active { background: var(--accent-strong); }
+      .btn-secondary {
+        font-family: inherit;
+        font-size: 27px;
+        font-weight: 700;
+        color: var(--accent-strong);
+        background: var(--card);
+        border: 3px solid var(--accent);
+        border-radius: 20px;
+        padding: 20px 40px;
+        min-height: 76px;
+        min-width: 240px;
+        cursor: pointer;
+        box-shadow: var(--shadow);
+      }
+      #saveChoice { text-align: center; margin: 10px 0 18px; }
+      #saveChoice p { font-size: 30px; font-weight: 700; margin: 0 0 16px; }
+      #saveChoice .btn-primary, #saveChoice .btn-secondary { margin: 0 6px 12px; margin-top: 0; }
       button:focus-visible { outline: 4px solid var(--warm); outline-offset: 3px; }
 
       /* ---------- pair cards (learn phase) ---------- */
@@ -295,6 +312,11 @@
 <div aria-hidden="true" style="text-align:center;font-size:64px;line-height:1.25;padding:14px 12px;margin:0 0 14px 0;background:#ffe3ec;border-radius:14px;">💬</div>
     <div id="frame">
       <main id="app">
+        <div id="saveChoice" style="display:none;">
+          <p>You have a game in progress</p>
+          <button id="btnContinue" class="btn-primary" type="button">Continue Game</button>
+          <button id="btnNewGame" class="btn-secondary" type="button">Start New Game</button>
+        </div>
         <div id="topbar">
           <span id="roundLabel">Word Pairs</span>
           <div id="dots" aria-hidden="true"></div>
@@ -305,7 +327,7 @@
           <h1>Word Pairs</h1>
           <p class="lead">Some words go together. First you see the pairs, like this one:</p>
           <div class="example" id="examplePair"></div>
-          <p class="lead">Then the pairs hide, and you tap the word that goes with the one on screen. There is no timer — take all the time you like. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
+          <p class="lead">Then the pairs hide, and you tap the word that goes with the one on screen. There is no timer — take all the time you like. You can stop any time. When you come back, the game will ask: Continue Game or Start New Game.</p>
           <button id="btnStart" class="btn-primary" type="button">Start Playing</button>
         </section>
 
@@ -675,7 +697,29 @@
       $("btnNext").addEventListener("click", function () { ensureAudio(); startRound(); });
       $("btnAgain").addEventListener("click", startGame);
       document.addEventListener("pointerdown", ensureAudio, { once: true });
-      restoreGame();
+      function hasValidSave() {
+        try {
+          var raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return false;
+          JSON.parse(raw);
+          return true;
+        } catch (e) { return false; }
+      }
+      if (hasValidSave()) {
+        $("screen-start").hidden = true;
+        $("saveChoice").style.display = "block";
+        $("btnContinue").addEventListener("click", function () {
+          $("saveChoice").style.display = "none";
+          if (!restoreGame()) show("screen-start");
+        });
+        $("btnNewGame").addEventListener("click", function () {
+          $("saveChoice").style.display = "none";
+          clearSave();
+          show("screen-start");
+        });
+      } else {
+        restoreGame();
+      }
 
       /* ---------------- Charm frame scaling ---------------- */
       function fitCharm() {

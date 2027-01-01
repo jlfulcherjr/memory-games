@@ -117,6 +117,17 @@
     margin:10px auto 0;
     max-width:520px;
   }
+  .save-choice{
+    background:var(--card); border:2px solid var(--card-border); border-radius:24px;
+    box-shadow:var(--shadow); padding:22px 18px 20px; text-align:center; margin:14px 0;
+  }
+  .save-choice p{font-size:24px; font-weight:900; margin:0 0 14px}
+  .save-choice button{
+    display:block; width:100%; min-height:64px; margin:10px 0; border-radius:999px;
+    border:3px solid var(--primary-border); background:var(--primary-bg); color:var(--primary);
+    font-size:24px; font-weight:900; cursor:pointer;
+  }
+  .save-choice button.new-btn-choice{background:var(--card); color:var(--text); border-color:var(--choice-border)}
   .dots{
     display:flex;
     justify-content:center;
@@ -357,7 +368,13 @@
   <div class="inner">
     <div class="top">
       <h1>Missing Number</h1>
-      <p class="subtitle">Look at the numbers. One is missing.<br>Tap the missing number below. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
+      <p class="subtitle">Look at the numbers. One is missing.<br>Tap the missing number below. You can stop any time. When you come back, the game will ask: Continue Game or Start New Game.</p>
+    </div>
+
+    <div class="save-choice" id="saveChoice" style="display:none">
+      <p>You have a game in progress</p>
+      <button type="button" id="saveContinueBtn">Continue Game</button>
+      <button type="button" class="new-btn-choice" id="saveNewBtn">Start New Game</button>
     </div>
 
     <div class="dots" id="dots" aria-label="Progress"></div>
@@ -645,7 +662,38 @@
     fitCharm();
   }
 
-  if (!restoreGame()) {
+  function hasValidSave() {
+    try {
+      var raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      JSON.parse(raw);
+      return true;
+    } catch (e) { return false; }
+  }
+  function showSaveChoice() {
+    var box = document.getElementById('saveChoice');
+    if (box) box.style.display = 'block';
+  }
+  function hideSaveChoice() {
+    var box = document.getElementById('saveChoice');
+    if (box) box.style.display = 'none';
+  }
+  document.getElementById('saveContinueBtn').addEventListener('click', function(){
+    hideSaveChoice();
+    if (!restoreGame()) { buildRounds(); renderRound(); }
+  });
+  document.getElementById('saveNewBtn').addEventListener('click', function(){
+    hideSaveChoice();
+    clearSave();
+    roundIndex = 0;
+    gameArea.classList.remove('hidden');
+    finishEl.classList.remove('show');
+    buildRounds();
+    renderRound();
+  });
+  hideSaveChoice();
+  if (hasValidSave()) { showSaveChoice(); }
+  else if (!restoreGame()) {
     buildRounds();
     renderRound();
   }

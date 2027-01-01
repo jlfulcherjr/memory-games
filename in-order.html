@@ -85,6 +85,10 @@ h1 em{font-style:normal;color:var(--accent)}
 .send-note{background:var(--gold-soft);border-radius:16px;padding:16px 20px;margin:0 0 18px;font-size:1.05rem}
 .send-note strong{color:var(--ink)}
 
+/* Save choice */
+.save-choice{margin-top:36px;background:var(--surface);border:2px solid var(--accent);border-radius:26px;padding:26px 22px 30px;text-align:center}
+.save-choice p{font-size:1.5rem;font-weight:700;margin:0 0 8px}
+
 /* Stage */
 .stage{margin-top:36px;background:var(--surface);border:2px solid var(--accent);border-radius:26px;padding:26px 22px 30px;display:none}
 .stage.open{display:block}
@@ -166,7 +170,7 @@ html[data-hatch-target="charm"] .charm-view{
 
   <header>
     <h1>Ten memory games,<br><em>one at a time.</em></h1>
-    <p class="lede">Made for <strong>Art</strong> — and for anyone whose memory needs a gentle workout. These are the same kind of games as <strong>Memory Match</strong>, <strong>Number Slide</strong>, and <strong>Tower of Hanoi</strong>: big buttons, plain words, and all the time in the world. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
+    <p class="lede">Made for <strong>Art</strong> — and for anyone whose memory needs a gentle workout. These are the same kind of games as <strong>Memory Match</strong>, <strong>Number Slide</strong>, and <strong>Tower of Hanoi</strong>: big buttons, plain words, and all the time in the world. You can stop any time. When you come back, the game will ask: Continue Game or Start New Game.</p>
     <ul class="promises">
       <li><span>✓</span> No timers</li>
       <li><span>✓</span> No losing</li>
@@ -183,6 +187,14 @@ html[data-hatch-target="charm"] .charm-view{
   <p class="send-note"><strong>Sending one game to somebody?</strong> Every game below has its own <strong>link ending</strong>. Add that ending to the end of this page's address and send the whole thing — it opens that one game straight away. For example, this page's address with <strong>#game=words</strong> on the end goes right to Remember the Words.</p>
 
   <section class="grid" id="hub" aria-label="All ten games"></section>
+
+  <section class="save-choice" id="saveChoice" style="display:none;">
+    <p>You have a game in progress</p>
+    <div class="btn-row">
+      <button class="btn primary" id="continueBtn" type="button">Continue Game</button>
+      <button class="btn" id="newGameBtn" type="button">Start New Game</button>
+    </div>
+  </section>
 
   <section class="stage" id="stage" aria-live="polite">
     <div class="stage-head">
@@ -708,8 +720,34 @@ Object.keys(GAMES).forEach(function(id){
   }catch(e){}
 })();
 
-/* Save your place: if no game was picked just now, reopen the one in progress */
-if(!current) restoreGame();
+/* Save your place: if no game was picked just now, ask about the one in progress */
+function hasValidSave(){
+  try{
+    var raw=localStorage.getItem(SAVE_KEY);
+    if(!raw) return false;
+    JSON.parse(raw);
+    return true;
+  }catch(e){ return false; }
+}
+var saveChoiceEl=document.getElementById('saveChoice');
+document.getElementById('continueBtn').addEventListener('click', function(){
+  saveChoiceEl.style.display='none';
+  document.getElementById('hub').style.display='';
+  restoreGame();
+});
+document.getElementById('newGameBtn').addEventListener('click', function(){
+  saveChoiceEl.style.display='none';
+  document.getElementById('hub').style.display='';
+  clearSave();
+});
+if(!current){
+  if(hasValidSave()){
+    saveChoiceEl.style.display='block';
+    document.getElementById('hub').style.display='none';
+  } else {
+    restoreGame();
+  }
+}
 
 /* ---------- Charm: In Order 1–9 ---------- */
 (function(){

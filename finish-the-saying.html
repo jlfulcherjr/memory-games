@@ -21,6 +21,11 @@
   .praise { color: #2a9d5f; }
   .gentle { color: #8a6d00; }
   button.again { display: none; font-size: 26px; font-weight: 700; padding: 18px 30px; border-radius: 16px; border: none; background: #2a9d5f; color: #fff; cursor: pointer; margin: 10px auto 0; }
+  .save-choice { background: #fff8e6; border: 3px solid #e0a800; border-radius: 18px; padding: 24px 20px; text-align: center; margin-bottom: 18px; }
+  .save-choice p { font-size: 26px; font-weight: 700; margin: 0 0 16px; }
+  .save-choice button { font-size: 26px; font-weight: 700; padding: 18px 30px; border-radius: 16px; cursor: pointer; margin: 6px; }
+  #continueBtn { border: none; background: #2a9d5f; color: #fff; }
+  #newGameBtn { background: #fff; color: #1a1a1a; border: 3px solid #14467c; }
 </style>
 </head>
 <body>
@@ -28,7 +33,12 @@
 <div aria-hidden="true" style="text-align:center;font-size:64px;line-height:1.25;padding:14px 12px;margin:0 0 14px 0;background:#fdf0d5;border-radius:14px;">📜</div>
 <div class="wrap">
   <h1>Finish the Saying</h1>
-  <p class="how">Read the saying in the yellow box. The last word is missing. Tap the word below that finishes the saying. If it is right, the next saying comes by itself. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
+  <p class="how">Read the saying in the yellow box. The last word is missing. Tap the word below that finishes the saying. If it is right, the next saying comes by itself. You can stop any time. When you come back, the game will ask: Continue Game or Start New Game.</p>
+  <div class="save-choice" id="saveChoice" style="display:none;">
+    <p>You have a game in progress</p>
+    <button id="continueBtn" type="button">Continue Game</button>
+    <button id="newGameBtn" type="button">Start New Game</button>
+  </div>
   <p class="progress" id="progress"></p>
   <div class="card"><div class="saying" id="saying"></div></div>
   <div class="choices" id="choices"></div>
@@ -159,7 +169,36 @@
     idx = 0; done = 0;
     show();
   }
-  if (!restoreGame()) start();
+
+  function hasValidSave() {
+    try {
+      var raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      JSON.parse(raw);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function hideSaveChoice() {
+    document.getElementById("saveChoice").style.display = "none";
+  }
+
+  document.getElementById("continueBtn").onclick = function () {
+    hideSaveChoice();
+    if (!restoreGame()) start();
+  };
+
+  document.getElementById("newGameBtn").onclick = function () {
+    hideSaveChoice();
+    clearSave();
+    start();
+  };
+
+  if (hasValidSave()) {
+    document.getElementById("saveChoice").style.display = "block";
+  } else if (!restoreGame()) {
+    start();
+  }
 </script>
 </body>
 </html>

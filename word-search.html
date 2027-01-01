@@ -20,6 +20,11 @@
   .gentle { color: #8a6d00; }
   button.again { display: none; font-size: 26px; font-weight: 700; padding: 18px 30px; border-radius: 16px; border: none; background: #2a9d5f; color: #fff; cursor: pointer; margin: 10px auto 0; }
   p.puzzleName { font-size: 22px; text-align: center; font-weight: 700; margin: 0 0 10px; }
+  .savechoice { text-align: center; margin: 0 0 16px; }
+  .savechoice p { font-size: 26px; font-weight: 700; margin: 0 0 12px; }
+  .savechoice button { font-size: 24px; font-weight: 700; padding: 16px 24px; border-radius: 16px; cursor: pointer; margin: 0 6px 8px; font-family: inherit; }
+  .savechoice .cont { background: #2a9d5f; border: 3px solid #2a9d5f; color: #fff; }
+  .savechoice .newg { background: #fff3b0; border: 3px solid #e0a800; color: #1a1a1a; }
 </style>
 </head>
 <body>
@@ -27,7 +32,12 @@
 <div aria-hidden="true" style="text-align:center;font-size:64px;line-height:1.25;padding:14px 12px;margin:0 0 14px 0;background:#d9f2e2;border-radius:14px;">🔤</div>
 <div class="wrap">
   <h1>Word Search</h1>
-  <p class="how">Find each word: tap its <b>first</b> letter, then its <b>last</b> letter.<br>Words run across ➡️ or down ⬇️. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
+  <p class="how">Find each word: tap its <b>first</b> letter, then its <b>last</b> letter.<br>Words run across ➡️ or down ⬇️. You can stop any time. When you come back, the game will ask: Continue Game or Start New Game.</p>
+  <div class="savechoice" id="saveChoice" style="display:none;">
+    <p>You have a game in progress</p>
+    <button class="cont" id="continueBtn">Continue Game</button>
+    <button class="newg" id="newGameBtn">Start New Game</button>
+  </div>
   <p class="puzzleName" id="puzzleName"></p>
   <div class="wordlist" id="wordlist"></div>
   <div class="board" id="board"></div>
@@ -208,7 +218,28 @@
   }
 
   document.getElementById("again").onclick = loadPuzzle;
-  if (!restoreGame()) loadPuzzle();
+  function hasValidSave() {
+    try {
+      var raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      JSON.parse(raw);
+      return true;
+    } catch (e) { return false; }
+  }
+  if (hasValidSave()) {
+    document.getElementById("saveChoice").style.display = "block";
+    document.getElementById("continueBtn").onclick = function () {
+      document.getElementById("saveChoice").style.display = "none";
+      if (!restoreGame()) loadPuzzle();
+    };
+    document.getElementById("newGameBtn").onclick = function () {
+      document.getElementById("saveChoice").style.display = "none";
+      clearSave();
+      loadPuzzle();
+    };
+  } else if (!restoreGame()) {
+    loadPuzzle();
+  }
 </script>
 </body>
 </html>

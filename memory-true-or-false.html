@@ -221,6 +221,23 @@
         .thing-chip { width: 16px; height: 16px; margin-right: 5px; }
       }
 
+      .save-choice {
+        background: var(--card);
+        border: 2px solid var(--card-border);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        padding: 26px 22px 30px;
+        text-align: center;
+        margin-bottom: 18px;
+      }
+      .save-choice p { font-size: 1.65rem; font-weight: 700; margin: 0 0 16px; }
+      .save-choice button {
+        display: block; width: 100%; max-width: 460px; margin: 10px auto; min-height: 88px;
+        padding: 18px 24px; font-size: 1.8rem; font-weight: 700; border: none; border-radius: 18px;
+        background: var(--accent); color: var(--accent-ink);
+      }
+      .save-choice button.new-btn-choice { background: var(--gold-soft); color: var(--ink); border: 2px solid var(--gold); }
+
       /* ---------- Big buttons ---------- */
       .big-btn {
         display: block;
@@ -419,6 +436,12 @@
 <div aria-hidden="true" style="text-align:center;font-size:64px;line-height:1.25;padding:14px 12px;margin:0 0 14px 0;background:#d9f2e2;border-radius:14px;">✅</div>
     <main id="app">
 
+      <div class="save-choice" id="saveChoice" style="display:none">
+        <p>You have a game in progress</p>
+        <button type="button" id="saveContinueBtn">Continue Game</button>
+        <button type="button" class="new-btn-choice" id="saveNewBtn">Start New Game</button>
+      </div>
+
       <div class="progress-wrap" id="progressWrap">
         <p class="round-label" id="roundLabel">Round 1 of 10</p>
         <div class="dots" id="dots" aria-hidden="true"></div>
@@ -427,7 +450,7 @@
       <!-- LOOK -->
       <section class="card phase active" id="phaseLook" aria-label="Look at the picture">
         <p class="instruction">Look at the picture.</p>
-        <p class="instruction-sub">Take all the time you want. There is no hurry. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
+        <p class="instruction-sub">Take all the time you want. There is no hurry. You can stop any time. When you come back, the game will ask: Continue Game or Start New Game.</p>
         <div class="scene" id="sceneLook"></div>
         <button class="big-btn" id="readyBtn" type="button">I am ready</button>
       </section>
@@ -786,7 +809,35 @@
       });
 
       fitCharm();
-      if (!restoreGame()) startRound();
+      function hasValidSave() {
+        try {
+          var raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return false;
+          JSON.parse(raw);
+          return true;
+        } catch (e) { return false; }
+      }
+      function showSaveChoice() {
+        var box = document.getElementById("saveChoice");
+        if (box) box.style.display = "block";
+      }
+      function hideSaveChoice() {
+        var box = document.getElementById("saveChoice");
+        if (box) box.style.display = "none";
+      }
+      document.getElementById("saveContinueBtn").addEventListener("click", function () {
+        hideSaveChoice();
+        if (!restoreGame()) startRound();
+      });
+      document.getElementById("saveNewBtn").addEventListener("click", function () {
+        hideSaveChoice();
+        clearSave();
+        round = 0;
+        startRound();
+      });
+      hideSaveChoice();
+      if (hasValidSave()) showSaveChoice();
+      else if (!restoreGame()) startRound();
     </script>
   </body>
 </html>

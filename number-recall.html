@@ -158,6 +158,16 @@
     background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;font-weight:700;min-height:48px;color:var(--ink);
   }
   .toggle .state{color:var(--accent);font-size:14px;border:1px solid var(--line);padding:4px 10px;border-radius:999px;background:var(--bg);white-space:nowrap}
+  .save-choice{
+    background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    padding:22px 18px 18px; text-align:center; margin-bottom:14px;
+  }
+  .save-choice p{font-size:20px; font-weight:700; margin:2px 8px 14px}
+  .save-choice button{
+    display:block; width:100%; margin:10px 0; background:var(--accent); color:var(--accent-ink);
+    border:none; border-radius:14px; padding:16px 18px; font-size:20px; font-weight:700; min-height:60px;
+  }
+  .save-choice button.new-btn-choice{background:transparent; color:var(--ink); border:2px solid var(--line)}
   /* How to play */
   .how{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
   .how h2{font-size:19px;margin:0 0 8px}
@@ -212,6 +222,12 @@
     <div class="pill"><span>Streak</span><strong id="streakNum">0</strong></div>
   </div>
 
+  <div class="save-choice" id="saveChoice" style="display:none">
+    <p>You have a game in progress</p>
+    <button type="button" id="saveContinueBtn">Continue Game</button>
+    <button type="button" class="new-btn-choice" id="saveNewBtn">Start New Game</button>
+  </div>
+
   <section class="card" aria-live="polite">
     <p class="instruction" id="instruction">Ready when you are</p>
     <p class="sub" id="subText">A number will appear. Remember it, then tap it back.</p>
@@ -263,7 +279,7 @@
       <li>Tap <strong>Start</strong>. A number appears for a few seconds — say it out loud to help remember it.</li>
       <li>The number hides. Tap the digits back on the big keypad, in order.</li>
       <li>Got stuck? Tap <strong>Peek</strong> once per round, or <strong>Show answer</strong> — there is no penalty.</li>
-      <li>You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</li>
+      <li>You can stop any time. When you come back, the game will ask: Continue Game or Start New Game.</li>
     </ol>
     <p>It starts with just 3 digits. Two correct in a row adds one more digit, up to 7. Two hard rounds in a row drops it back down. This game is for practice and fun — a low score is just information, not a grade.</p>
     <p><strong>Tip that helps:</strong> chunk the number. For 4 8 2 9, think “forty-eight, twenty-nine.” For longer numbers, picture them on a phone keypad as you say them.</p>
@@ -644,7 +660,35 @@
     }
   });
 
-  if(!restoreGame()){
+  function hasValidSave(){
+    try{
+      var raw=localStorage.getItem(SAVE_KEY);
+      if(!raw) return false;
+      JSON.parse(raw);
+      return true;
+    }catch(e){ return false; }
+  }
+  function showSaveChoice(){
+    var box=document.getElementById('saveChoice');
+    if(box) box.style.display='block';
+  }
+  function hideSaveChoice(){
+    var box=document.getElementById('saveChoice');
+    if(box) box.style.display='none';
+  }
+  document.getElementById('saveContinueBtn').addEventListener('click', function(){
+    hideSaveChoice();
+    if(!restoreGame()){ renderStats(); updateMainBtn(); }
+  });
+  document.getElementById('saveNewBtn').addEventListener('click', function(){
+    hideSaveChoice();
+    clearSave();
+    renderStats();
+    updateMainBtn();
+  });
+  hideSaveChoice();
+  if(hasValidSave()){ showSaveChoice(); }
+  else if(!restoreGame()){
     renderStats();
     updateMainBtn();
   }

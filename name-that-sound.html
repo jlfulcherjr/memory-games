@@ -19,6 +19,10 @@
   .msg { font-size: 24px; text-align: center; min-height: 34px; margin: 18px 0 6px; font-weight: 600; }
   .praise { color: #2a9d5f; }
   .gentle { color: #8a6d00; }
+  .save-choice { border: 3px solid #14467c; background: #eaf2fb; border-radius: 16px; padding: 20px; text-align: center; margin-bottom: 20px; }
+  .save-choice p { font-size: 26px; font-weight: 700; margin: 0 0 14px; }
+  .save-choice button { display: block; width: 100%; font-size: 30px; font-weight: 700; padding: 20px; border-radius: 16px; border: none; background: #14467c; color: #fff; cursor: pointer; margin: 10px 0; }
+  .save-choice button.new-btn-choice { background: #fff; color: #14467c; border: 3px solid #14467c; }
   button.again { display: none; font-size: 26px; font-weight: 700; padding: 18px 30px; border-radius: 16px; border: none; background: #2a9d5f; color: #fff; cursor: pointer; margin: 10px auto 0; }
 </style>
 </head>
@@ -27,9 +31,14 @@
 <div aria-hidden="true" style="text-align:center;font-size:64px;line-height:1.25;padding:14px 12px;margin:0 0 14px 0;background:#e0f4f7;border-radius:14px;">🔊</div>
 <div class="wrap">
   <h1>Name That Sound</h1>
+  <div class="save-choice" id="saveChoice" style="display:none">
+    <p>You have a game in progress</p>
+    <button type="button" id="saveContinueBtn">Continue Game</button>
+    <button type="button" class="new-btn-choice" id="saveNewBtn">Start New Game</button>
+  </div>
   <p class="progress" id="progress"></p>
   <button class="play" id="playBtn">🔊 Play the Sound</button>
-  <p class="hint">Tap the big blue button to hear a sound. You can listen as many times as you like. Then tap the name of the thing that made the sound. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
+  <p class="hint">Tap the big blue button to hear a sound. You can listen as many times as you like. Then tap the name of the thing that made the sound. You can stop any time. When you come back, the game will ask: Continue Game or Start New Game.</p>
   <div class="choices" id="choices"></div>
   <div class="msg" id="msg"></div>
   <div style="text-align:center;"><button class="again" id="again">▶ Play Again</button></div>
@@ -216,7 +225,34 @@
     idx = 0;
     show();
   }
-  if (!restoreGame()) start();
+  function hasValidSave() {
+    try {
+      var raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      JSON.parse(raw);
+      return true;
+    } catch (e) { return false; }
+  }
+  function showSaveChoice() {
+    var box = document.getElementById("saveChoice");
+    if (box) box.style.display = "block";
+  }
+  function hideSaveChoice() {
+    var box = document.getElementById("saveChoice");
+    if (box) box.style.display = "none";
+  }
+  document.getElementById("saveContinueBtn").onclick = function () {
+    hideSaveChoice();
+    if (!restoreGame()) start();
+  };
+  document.getElementById("saveNewBtn").onclick = function () {
+    hideSaveChoice();
+    clearSave();
+    start();
+  };
+  hideSaveChoice();
+  if (hasValidSave()) showSaveChoice();
+  else if (!restoreGame()) start();
 </script>
 </body>
 </html>

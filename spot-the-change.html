@@ -101,6 +101,9 @@
       }
       @media (prefers-color-scheme: dark) { .howto li::before { color: #0d1512; } }
 
+      .save-choice { background: var(--card); border: 2px solid var(--line); border-radius: 20px; padding: 20px 24px; box-shadow: var(--shadow); margin-bottom: 30px; text-align: center; }
+      .save-choice p { font-size: 26px; font-weight: 700; margin: 0 0 16px; }
+      .save-choice button { margin: 6px; }
       .progress-row { display: flex; align-items: center; gap: 16px; margin: 0 0 14px; flex-wrap: wrap; }
       .progress-row .ptext { font-size: 20px; font-weight: 700; }
       .progress-track { flex: 1 1 200px; height: 16px; border-radius: 999px; background: var(--card-soft); border: 2px solid var(--line); overflow: hidden; }
@@ -256,9 +259,15 @@
             <li><span>Pick a game below and look at the picture as long as you like.</span></li>
             <li><span>Tap <strong>“Hide it and make the change.”</strong> The picture hides for a moment, then comes back with one change.</span></li>
             <li><span>Tap the thing that changed. Wrong taps are fine — just keep looking.</span></li>
-            <li><span>You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</span></li>
+            <li><span>You can stop any time. When you come back, the game will ask: Continue Game or Start New Game.</span></li>
           </ol>
         </section>
+
+        <div class="save-choice" id="saveChoice" style="display:none;">
+          <p>You have a game in progress</p>
+          <button class="btn btn-primary" id="continueGameBtn" type="button">Continue Game</button>
+          <button class="btn btn-quiet" id="startNewGameBtn" type="button">Start New Game</button>
+        </div>
 
         <div class="progress-row" aria-live="polite">
           <span class="ptext" id="progressText">Finished: 0 of 10 games</span>
@@ -705,7 +714,29 @@
         for (var i = 0; i < GAMES.length; i++) if (h.indexOf(GAMES[i].id) !== -1) return i;
         return 0;
       }
-      if (!restoreGame()) loadGame(gameFromHash(), false);
+      function hasValidSave() {
+        try {
+          var raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return false;
+          JSON.parse(raw);
+          return true;
+        } catch (e) { return false; }
+      }
+      $("continueGameBtn").addEventListener("click", function () {
+        $("saveChoice").style.display = "none";
+        if (!restoreGame()) loadGame(gameFromHash(), false);
+      });
+      $("startNewGameBtn").addEventListener("click", function () {
+        $("saveChoice").style.display = "none";
+        clearSave();
+        loadGame(gameFromHash(), false);
+      });
+      if (hasValidSave()) {
+        $("saveChoice").style.display = "block";
+      } else {
+        $("saveChoice").style.display = "none";
+        if (!restoreGame()) loadGame(gameFromHash(), false);
+      }
       window.addEventListener("hashchange", function () {
         var i = gameFromHash();
         if (i !== cur.idx) loadGame(i, false);

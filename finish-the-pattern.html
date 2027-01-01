@@ -84,11 +84,17 @@ html[data-hatch-target="charm"] #charm{display:block;position:fixed;left:50%;top
 <a href="index.html" style="display:block;text-align:center;font-size:24px;font-weight:bold;padding:18px 12px;margin:0 0 14px 0;background:#123140;color:#ffffff;text-decoration:none;">← Back to Games Menu</a>
 <div aria-hidden="true" style="text-align:center;font-size:64px;line-height:1.25;padding:14px 12px;margin:0 0 14px 0;background:#dbeafe;border-radius:14px;">🔷</div>
 <div class="wrap">
+  <div class="card" id="saveChoice" style="display:none;text-align:center;margin-bottom:18px;">
+    <p style="font-size:26px;font-weight:700;margin:0 0 16px;">You have a game in progress</p>
+    <button class="big-btn green" id="continueBtn" type="button" style="margin-bottom:12px;">Continue Game</button>
+    <button class="big-btn" id="newGameBtn" type="button">Start New Game</button>
+  </div>
+
   <!-- Start screen -->
   <section class="card" id="start">
     <div class="badge">★ Gentle game • No timer • For Art</div>
     <h1>Finish the <span>Pattern</span></h1>
-    <p class="lede">A row of shapes repeats in a pattern — and the last one is missing. Look at the row, say it out loud, and tap what comes next. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
+    <p class="lede">A row of shapes repeats in a pattern — and the last one is missing. Look at the row, say it out loud, and tap what comes next. You can stop any time. When you come back, the game will ask: Continue Game or Start New Game.</p>
     <div class="example" aria-hidden="true">
       <div class="example-label">Example</div>
       <div class="seq">
@@ -204,7 +210,11 @@ function pick(c,btn,r){
 nextBtn.addEventListener('click',function(){ if(idx<9){idx++; render();} else { document.getElementById('game').style.display='none'; var d=document.getElementById('done'); d.style.display='block'; clearSave(); document.getElementById('doneText').textContent='You finished all 10 patterns and got '+score+' right first try. Play again anytime — it is always here.'; } });
 document.getElementById('playBtn').addEventListener('click',startGame);
 document.getElementById('againBtn').addEventListener('click',startGame);
-restoreGame();
+function hasValidSave(){ try{ var raw=localStorage.getItem(SAVE_KEY); if(!raw) return false; JSON.parse(raw); return true; }catch(e){ return false; } }
+function hideSaveChoice(){ var c=document.getElementById('saveChoice'); if(c) c.style.display='none'; }
+document.getElementById('continueBtn').addEventListener('click',function(){ hideSaveChoice(); if(!restoreGame()) startGame(); });
+document.getElementById('newGameBtn').addEventListener('click',function(){ hideSaveChoice(); clearSave(); startGame(); });
+if(hasValidSave()){ document.getElementById('start').style.display='none'; document.getElementById('saveChoice').style.display='block'; } else { restoreGame(); }
 
 /* Charm */
 (function(){

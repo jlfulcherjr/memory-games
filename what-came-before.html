@@ -30,6 +30,13 @@
 <div aria-hidden="true" style="text-align:center;font-size:64px;line-height:1.25;padding:14px 12px;margin:0 0 14px 0;background:#dbeafe;border-radius:14px;">⏮️</div>
 <div class="wrap">
   <h1>What Came Before?</h1>
+  <div id="saveChoice" style="display:none; text-align:center; margin:0 0 16px;">
+    <p style="font-size:26px; font-weight:700; margin:0 0 12px;">You have a game in progress</p>
+    <div class="btnrow">
+      <button class="big green" id="continueBtn">Continue Game</button>
+      <button class="big soft" id="newGameBtn">Start New Game</button>
+    </div>
+  </div>
   <p class="progress" id="progress"></p>
   <div class="rowbox" id="rowbox"></div>
   <div class="question" id="question">Take a good look at the row. When you are ready, tap “Ready!”</div>
@@ -196,7 +203,28 @@
     idx = 0;
     study();
   }
-  if (!restoreGame()) start();
+  function hasValidSave() {
+    try {
+      var raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      JSON.parse(raw);
+      return true;
+    } catch (e) { return false; }
+  }
+  if (hasValidSave()) {
+    document.getElementById("saveChoice").style.display = "block";
+    document.getElementById("continueBtn").onclick = function () {
+      document.getElementById("saveChoice").style.display = "none";
+      if (!restoreGame()) start();
+    };
+    document.getElementById("newGameBtn").onclick = function () {
+      document.getElementById("saveChoice").style.display = "none";
+      clearSave();
+      start();
+    };
+  } else if (!restoreGame()) {
+    start();
+  }
 </script>
 </body>
 </html>

@@ -220,6 +220,14 @@
         border-color: var(--line);
       }
       .hidden { display: none !important; }
+      .save-choice {
+        background: var(--card); border: 3px solid var(--accent); border-radius: 20px;
+        box-shadow: var(--shadow); padding: 18px 20px; text-align: center; margin-bottom: 16px;
+      }
+      .save-choice p {
+        font-size: clamp(26px, 5.6vw, 36px); font-weight: 700; line-height: 1.25; margin: 0 0 14px;
+      }
+      .save-choice .btn { width: 100%; margin-top: 10px; }
 
       /* ---------- Finish screen ---------- */
       .done-box {
@@ -315,6 +323,11 @@
 <a href="index.html" style="display:block;text-align:center;font-size:24px;font-weight:bold;padding:18px 12px;margin:0 0 14px 0;background:#123140;color:#ffffff;text-decoration:none;">← Back to Games Menu</a>
 <div aria-hidden="true" style="text-align:center;font-size:64px;line-height:1.25;padding:14px 12px;margin:0 0 14px 0;background:#fde2e4;border-radius:14px;">🖼️</div>
     <main id="app" data-phase="study">
+      <div id="saveChoice" class="save-choice" hidden>
+        <p>You have a game in progress</p>
+        <button class="btn btn-primary" id="continueBtn" type="button">Continue Game</button>
+        <button class="btn btn-soft" id="startNewBtn" type="button">Start New Game</button>
+      </div>
       <!-- Game screen -->
       <div id="gameScreen">
         <div class="topbar">
@@ -685,7 +698,31 @@
 
         buildDots();
         fitCharm();
-        if (!restoreGame()) startRound();
+        function hasValidSave() {
+          try {
+            var raw = localStorage.getItem(SAVE_KEY);
+            if (!raw) return false;
+            JSON.parse(raw);
+            return true;
+          } catch (e) { return false; }
+        }
+
+        if (hasValidSave()) {
+          var saveChoiceEl = document.getElementById("saveChoice");
+          saveChoiceEl.hidden = false;
+          gameScreen.classList.add("hidden");
+          document.getElementById("continueBtn").addEventListener("click", function () {
+            saveChoiceEl.hidden = true;
+            gameScreen.classList.remove("hidden");
+            if (!restoreGame()) startRound();
+          });
+          document.getElementById("startNewBtn").addEventListener("click", function () {
+            saveChoiceEl.hidden = true;
+            gameScreen.classList.remove("hidden");
+            clearSave();
+            startRound();
+          });
+        } else if (!restoreGame()) startRound();
       })();
     </script>
   </body>

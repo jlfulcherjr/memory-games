@@ -250,6 +250,22 @@
       .btn:active { transform: translateY(2px); }
       .btn:disabled { opacity: 0.45; cursor: default; transform: none; }
 
+      .save-choice {
+        margin: 0 0 14px;
+        background: var(--panel);
+        border-radius: 16px;
+        padding: 16px 18px;
+        text-align: center;
+        box-shadow: 0 2px 8px rgba(23, 41, 63, 0.08);
+      }
+      .save-choice p { font-size: 22px; font-weight: 900; margin: 0 0 12px; }
+      .save-choice button {
+        display: block; width: 100%; min-height: 56px; margin: 10px 0;
+        border: 0; border-radius: 14px; font-weight: 900; font-size: 20px; padding: 10px 18px;
+        background: var(--accent); color: var(--accent-ink);
+      }
+      .save-choice button.new-btn-choice { background: var(--btn-soft); color: var(--btn-soft-ink); }
+
       .goal {
         margin-top: 22px;
         background: var(--panel);
@@ -396,8 +412,14 @@
         The old sliding puzzle: eight numbered tiles and one empty space.
         Tap a tile next to the empty space and it slides in. Work the tiles
         around until the numbers read 1 to 8 in order, with the empty space
-        in the bottom-right corner. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.
+        in the bottom-right corner. You can stop any time. When you come back, the game will ask: Continue Game or Start New Game.
       </p>
+
+      <div class="save-choice" id="saveChoice" style="display:none">
+        <p>You have a game in progress</p>
+        <button type="button" id="saveContinueBtn">Continue Game</button>
+        <button type="button" class="new-btn-choice" id="saveNewBtn">Start New Game</button>
+      </div>
 
       <div class="stats" aria-label="Game progress">
         <div class="stat"><span class="label">Moves</span><span class="value js-moves">0</span></div>
@@ -812,9 +834,36 @@
           frame.style.transform = "translate(-50%, -50%) scale(" + s + ")";
         }
 
+        function hasValidSave() {
+          try {
+            var raw = localStorage.getItem(SAVE_KEY);
+            if (!raw) return false;
+            JSON.parse(raw);
+            return true;
+          } catch (e) { return false; }
+        }
+        function showSaveChoice() {
+          var box = document.getElementById("saveChoice");
+          if (box) box.style.display = "block";
+        }
+        function hideSaveChoice() {
+          var box = document.getElementById("saveChoice");
+          if (box) box.style.display = "none";
+        }
+        document.getElementById("saveContinueBtn").addEventListener("click", function () {
+          hideSaveChoice();
+          if (!restoreGame()) newGame();
+        });
+        document.getElementById("saveNewBtn").addEventListener("click", function () {
+          hideSaveChoice();
+          clearSave();
+          newGame();
+        });
+        hideSaveChoice();
         buildBoards();
         bindControls();
-        if (!restoreGame()) newGame();
+        if (hasValidSave()) showSaveChoice();
+        else if (!restoreGame()) newGame();
         fitCharm();
         window.addEventListener("resize", fitCharm);
         document.addEventListener("contextmenu", function (e) {

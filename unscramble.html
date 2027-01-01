@@ -32,7 +32,14 @@
 <div aria-hidden="true" style="text-align:center;font-size:64px;line-height:1.25;padding:14px 12px;margin:0 0 14px 0;background:#ffe3ec;border-radius:14px;">🔀</div>
 <div class="wrap">
   <h1>Unscramble the Word</h1>
-  <p class="how">1. The picture shows a thing, and its name is hidden in the mixed-up letters.<br>2. Tap the yellow letter tiles in the right order to spell the word.<br>3. Tap a letter in the top boxes to send it — and every letter after it — back down, so you can change your mind.<br>4. Stuck? Tap 💡 Hint and the game puts the next right letter in place. Tap Clear to send all the letters back and start the word over.<br>5. There are 12 words. When a word is right, the next one comes by itself.<br>6. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
+  <p class="how">1. The picture shows a thing, and its name is hidden in the mixed-up letters.<br>2. Tap the yellow letter tiles in the right order to spell the word.<br>3. Tap a letter in the top boxes to send it — and every letter after it — back down, so you can change your mind.<br>4. Stuck? Tap 💡 Hint and the game puts the next right letter in place. Tap Clear to send all the letters back and start the word over.<br>5. There are 12 words. When a word is right, the next one comes by itself.<br>6. You can stop any time. When you come back, the game will ask: Continue Game or Start New Game.</p>
+  <div id="saveChoice" style="display:none; text-align:center; margin:0 0 16px;">
+    <p style="font-size:26px; font-weight:700; margin:0 0 12px;">You have a game in progress</p>
+    <div class="btnrow">
+      <button class="big green" id="continueBtn">Continue Game</button>
+      <button class="big soft" id="newGameBtn">Start New Game</button>
+    </div>
+  </div>
   <p class="progress" id="progress"></p>
   <div class="pic" id="pic"></div>
   <div class="slots" id="slots"></div>
@@ -286,7 +293,28 @@
     idx = 0;
     show();
   }
-  if (!restoreGame()) start();
+  function hasValidSave() {
+    try {
+      var raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      JSON.parse(raw);
+      return true;
+    } catch (e) { return false; }
+  }
+  if (hasValidSave()) {
+    document.getElementById("saveChoice").style.display = "block";
+    document.getElementById("continueBtn").onclick = function () {
+      document.getElementById("saveChoice").style.display = "none";
+      if (!restoreGame()) start();
+    };
+    document.getElementById("newGameBtn").onclick = function () {
+      document.getElementById("saveChoice").style.display = "none";
+      clearSave();
+      start();
+    };
+  } else if (!restoreGame()) {
+    start();
+  }
 </script>
 </body>
 </html>

@@ -215,6 +215,12 @@
       .finish h2 { font-size: 1.8rem; margin: 12px 0 8px; }
       .finish p { font-size: 1.15rem; color: var(--ink-soft); line-height: 1.5; margin: 0 0 22px; }
       [hidden] { display: none !important; }
+      .save-choice {
+        background: var(--panel); border: 3px solid var(--accent); border-radius: 20px;
+        box-shadow: var(--shadow); padding: 20px 16px; text-align: center; margin-bottom: 16px;
+      }
+      .save-choice p { font-size: 1.4rem; font-weight: 800; margin: 0 0 14px; }
+      .save-choice .big-btn { margin-top: 10px; }
       @keyframes pop {
         0% { transform: scale(1); }
         40% { transform: scale(1.12); }
@@ -290,9 +296,14 @@
 <a href="index.html" style="display:block;text-align:center;font-size:24px;font-weight:bold;padding:18px 12px;margin:0 0 14px 0;background:#123140;color:#ffffff;text-decoration:none;">← Back to Games Menu</a>
 <div aria-hidden="true" style="text-align:center;font-size:64px;line-height:1.25;padding:14px 12px;margin:0 0 14px 0;background:#fff3b0;border-radius:14px;">🔺</div>
     <div id="frame">
+      <div id="saveChoice" class="save-choice" hidden>
+        <p>You have a game in progress</p>
+        <button class="big-btn" id="continueBtn" type="button">Continue Game</button>
+        <button class="big-btn" id="startNewBtn" type="button">Start New Game</button>
+      </div>
       <main id="gameView">
         <h1>Shape Match</h1>
-        <p class="how">Look at the big shape on top. Then tap the same shape below. There is no timer — take all the time you like. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
+        <p class="how">Look at the big shape on top. Then tap the same shape below. There is no timer — take all the time you like. You can stop any time. When you come back, the game will ask: Continue Game or Start New Game.</p>
 
         <div class="progress-row">
           <span class="round-label" id="roundLabel">Round 1 of 10</span>
@@ -619,7 +630,31 @@
         restartBtn.addEventListener("click", startGame);
         againBtn.addEventListener("click", function () { ensureAudio(); startGame(); });
 
-        if (!restoreGame()) startGame();
+        function hasValidSave() {
+          try {
+            var raw = localStorage.getItem(SAVE_KEY);
+            if (!raw) return false;
+            JSON.parse(raw);
+            return true;
+          } catch (e) { return false; }
+        }
+
+        if (hasValidSave()) {
+          var saveChoiceEl = document.getElementById("saveChoice");
+          saveChoiceEl.hidden = false;
+          gameView.hidden = true;
+          document.getElementById("continueBtn").addEventListener("click", function () {
+            saveChoiceEl.hidden = true;
+            gameView.hidden = false;
+            if (!restoreGame()) startGame();
+          });
+          document.getElementById("startNewBtn").addEventListener("click", function () {
+            saveChoiceEl.hidden = true;
+            gameView.hidden = false;
+            clearSave();
+            startGame();
+          });
+        } else if (!restoreGame()) startGame();
       })();
     </script>
   </body>

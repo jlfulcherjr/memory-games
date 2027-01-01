@@ -293,6 +293,13 @@
 <div aria-hidden="true" style="text-align:center;font-size:64px;line-height:1.25;padding:14px 12px;margin:0 0 14px 0;background:#f3e5f5;border-radius:14px;">📝</div>
     <div id="appRoot">
       <div class="wrap">
+        <div id="saveChoice" style="display:none; background:var(--card); border:1.5px solid var(--line); border-radius:20px; box-shadow:var(--shadow); padding:24px 22px; margin-top:26px; text-align:center;">
+          <p style="font-size:1.5rem; font-weight:700; margin:0 0 16px;">You have a game in progress</p>
+          <div class="btn-row">
+            <button class="main-btn" id="continueBtn" type="button">Continue Game</button>
+            <button class="ghost-btn" id="newGameBtn" type="button">Start New Game</button>
+          </div>
+        </div>
         <!-- HOME -->
         <div id="homeView">
           <header class="masthead">
@@ -310,7 +317,7 @@
 
             <div class="tip">
               <strong>A good way to play</strong>
-              <p>Say the words out loud while you look at them — hearing them helps them stick. One or two games a day is plenty. If a game feels hard, play an easier one and come back to it later. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
+              <p>Say the words out loud while you look at them — hearing them helps them stick. One or two games a day is plenty. If a game feels hard, play an easier one and come back to it later. You can stop any time. When you come back, the game will ask: Continue Game or Start New Game.</p>
             </div>
           </main>
 
@@ -1029,13 +1036,35 @@
 
       /* ================= boot ================= */
       buildGrid();
-      if (!restoreGame()) {
-        (function(){
-          var hash = (location.hash || '').replace('#','').split('&')[0].split('=')[0];
-          var found = null;
-          GAMES.forEach(function(g){ if (g.id === hash) found = g; });
-          if (found && !document.documentElement.dataset.hatchTarget) openGame(found.id, false);
-        })();
+      function openFromHash(){
+        var hash = (location.hash || '').replace('#','').split('&')[0].split('=')[0];
+        var found = null;
+        GAMES.forEach(function(g){ if (g.id === hash) found = g; });
+        if (found && !document.documentElement.dataset.hatchTarget) openGame(found.id, false);
+      }
+      function hasValidSave(){
+        try {
+          if (document.documentElement.dataset.hatchTarget) return false;
+          var raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return false;
+          JSON.parse(raw);
+          return true;
+        } catch (e) { return false; }
+      }
+      if (hasValidSave()) {
+        var choiceBox = document.getElementById('saveChoice');
+        choiceBox.style.display = 'block';
+        document.getElementById('continueBtn').addEventListener('click', function(){
+          choiceBox.style.display = 'none';
+          if (!restoreGame()) openFromHash();
+        });
+        document.getElementById('newGameBtn').addEventListener('click', function(){
+          choiceBox.style.display = 'none';
+          clearSave();
+          openFromHash();
+        });
+      } else if (!restoreGame()) {
+        openFromHash();
       }
 
       /* ================= Charm ================= */

@@ -128,6 +128,8 @@
   .how .num{ flex:0 0 34px; width:34px; height:34px; border-radius:50%; background:var(--accent); color:var(--accent-text); display:grid; place-items:center; font-weight:900; font-size:19px; margin-top:1px; }
   .stars{ font-size:44px; letter-spacing:6px; text-align:center; margin:8px 0; }
   .hidden{ display:none !important; }
+  .save-choice{ background:var(--surface); border:2px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow); padding:22px; text-align:center; margin-bottom:16px; }
+  .save-choice p{ font-size:28px; font-weight:900; margin:0 0 16px; }
   /* peek overlay */
   .overlay{
     position:fixed; inset:0; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; padding:18px; z-index:50;
@@ -185,6 +187,13 @@
 <div aria-hidden="true" style="text-align:center;font-size:64px;line-height:1.25;padding:14px 12px;margin:0 0 14px 0;background:#d9f2e2;border-radius:14px;">🛒</div>
 <div class="charm-frame" id="charmFrame">
   <div class="wrap" id="wrap">
+    <div id="saveChoice" class="save-choice hidden">
+      <p>You have a game in progress</p>
+      <div class="row">
+        <button class="btn-primary" id="continueGameBtn" type="button">Continue Game</button>
+        <button class="btn-secondary" id="startNewGameBtn" type="button">Start New Game</button>
+      </div>
+    </div>
 
     <!-- START -->
     <section id="view-start">
@@ -200,7 +209,7 @@
         <p><span class="num">1</span><span>Look at the list for as long as you like. There is no hurry.</span></p>
         <p><span class="num">2</span><span>Tap <strong>“I am ready”</strong> when you are ready.</span></p>
         <p><span class="num">3</span><span>Tap the things that were on your list. You get one free peek each round.</span></p>
-        <p><span class="num">4</span><span>You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</span></p>
+        <p><span class="num">4</span><span>You can stop any time. When you come back, the game will ask: Continue Game or Start New Game.</span></p>
       </div>
       <button class="btn-primary" id="btnStart">Start playing</button>
       <p class="subtitle" style="text-align:center;margin-top:14px;">10 short rounds &nbsp;•&nbsp; No timer &nbsp;•&nbsp; No losing</p>
@@ -565,7 +574,29 @@
   }
   window.addEventListener('resize', fitCharm);
   fitCharm();
-  restoreGame();
+  function hasValidSave(){
+    try{
+      var raw = localStorage.getItem(SAVE_KEY);
+      if(!raw) return false;
+      JSON.parse(raw);
+      return true;
+    }catch(e){ return false; }
+  }
+  $('continueGameBtn').addEventListener('click', function(){
+    $('saveChoice').classList.add('hidden');
+    restoreGame();
+  });
+  $('startNewGameBtn').addEventListener('click', function(){
+    $('saveChoice').classList.add('hidden');
+    clearSave();
+    startGame();
+  });
+  if(hasValidSave()){
+    $('saveChoice').classList.remove('hidden');
+  } else {
+    $('saveChoice').classList.add('hidden');
+    restoreGame();
+  }
 })();
 </script>
 </body>

@@ -213,6 +213,19 @@
       .finish h2 { font-size: 1.8rem; margin: 12px 0 8px; }
       .finish p { font-size: 1.15rem; color: var(--ink-soft); line-height: 1.5; margin: 0 0 22px; }
       [hidden] { display: none !important; }
+      .save-choice {
+        background: var(--panel);
+        border: 2px solid var(--panel-edge);
+        border-radius: 20px;
+        box-shadow: var(--shadow);
+        text-align: center;
+        padding: 32px 20px;
+        margin-bottom: 16px;
+      }
+      .save-choice p { font-size: 1.6rem; font-weight: 800; margin: 0 0 18px; }
+      .save-choice .big-btn { margin-top: 12px; }
+      .save-choice #continueBtn { margin-top: 0; }
+      .save-choice #newGameBtn { background: var(--panel); color: var(--ink); border: 3px solid var(--accent); }
       @keyframes pop {
         0% { transform: scale(1); }
         40% { transform: scale(1.1); }
@@ -304,9 +317,14 @@
 <a href="index.html" style="display:block;text-align:center;font-size:24px;font-weight:bold;padding:18px 12px;margin:0 0 14px 0;background:#123140;color:#ffffff;text-decoration:none;">← Back to Games Menu</a>
 <div aria-hidden="true" style="text-align:center;font-size:52px;line-height:1.25;padding:14px 12px;margin:0 0 14px 0;background:#e2f0d9;border-radius:14px;">🐶🐶</div>
     <div id="frame">
+      <div class="save-choice" id="saveChoice" style="display:none;">
+        <p>You have a game in progress</p>
+        <button class="big-btn" id="continueBtn" type="button">Continue Game</button>
+        <button class="big-btn" id="newGameBtn" type="button">Start New Game</button>
+      </div>
       <main id="gameView">
         <h1>Find the Twins</h1>
-        <p class="how">Two of these pictures are exactly the same. All the others are different. Tap the two that match. There is no timer — take all the time you like. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
+        <p class="how">Two of these pictures are exactly the same. All the others are different. Tap the two that match. There is no timer — take all the time you like. You can stop any time. When you come back, the game will ask: Continue Game or Start New Game.</p>
 
         <div class="progress-row">
           <span class="round-label" id="roundLabel">Round 1 of 10</span>
@@ -773,7 +791,36 @@
         restartBtn.addEventListener("click", startGame);
         againBtn.addEventListener("click", function () { ensureAudio(); startGame(); });
 
-        if (!restoreGame()) startGame();
+        function hasValidSave() {
+          try {
+            var raw = localStorage.getItem(SAVE_KEY);
+            if (!raw) return false;
+            JSON.parse(raw);
+            return true;
+          } catch (e) { return false; }
+        }
+
+        function hideSaveChoice() {
+          document.getElementById("saveChoice").style.display = "none";
+        }
+
+        document.getElementById("continueBtn").addEventListener("click", function () {
+          hideSaveChoice();
+          if (!restoreGame()) startGame();
+        });
+
+        document.getElementById("newGameBtn").addEventListener("click", function () {
+          hideSaveChoice();
+          clearSave();
+          startGame();
+        });
+
+        if (hasValidSave()) {
+          gameView.hidden = true;
+          document.getElementById("saveChoice").style.display = "block";
+        } else if (!restoreGame()) {
+          startGame();
+        }
       })();
     </script>
   </body>

@@ -28,6 +28,9 @@
   .msg { font-size: 24px; text-align: center; min-height: 34px; margin: 14px 0 6px; font-weight: 600; }
   .praise { color: #2a9d5f; }
   .gentle { color: #8a6d00; }
+  .savechoice { background: #fff3b0; border: 3px solid #e0a800; border-radius: 16px; padding: 20px 16px; margin: 0 auto 16px; max-width: 560px; text-align: center; }
+  .savechoice p { font-size: 26px; font-weight: 700; margin: 0 0 14px; }
+  .savechoice .btnrow { margin-bottom: 0; }
 </style>
 </head>
 <body>
@@ -35,7 +38,14 @@
 <div aria-hidden="true" style="text-align:center;font-size:64px;line-height:1.25;padding:14px 12px;margin:0 0 14px 0;background:#e7e6fb;border-radius:14px;">✏️</div>
 <div class="wrap">
   <h1>Easy Sudoku</h1>
-  <p class="how">1. Every row across, every column down, and every box of 9 squares needs the numbers 1 to 9, each number one time.<br>2. Tap an empty square — it turns yellow — then tap a number below the board. If the number fits, it stays. If not, the game tells you to try another.<br>3. The black numbers were there at the start and cannot be changed.<br>4. <b>✏️ Notes</b> button: turn Notes ON to pencil in small "maybe" numbers. Turn it OFF to put a real number in. Tap Clear to rub out the square you tapped.<br>5. Stuck? Tap 💡 Help and the game fills in one square for you. There is no timer — take your time.<br>6. You can stop any time — answer the phone, close the page — and your puzzle will be right where you left it when you come back. Tap New Puzzle only when you want a fresh one.</p>
+  <p class="how">1. Every row across, every column down, and every box of 9 squares needs the numbers 1 to 9, each number one time.<br>2. Tap an empty square — it turns yellow — then tap a number below the board. If the number fits, it stays. If not, the game tells you to try another.<br>3. The black numbers were there at the start and cannot be changed.<br>4. <b>✏️ Notes</b> button: turn Notes ON to pencil in small "maybe" numbers. Turn it OFF to put a real number in. Tap Clear to rub out the square you tapped.<br>5. Stuck? Tap 💡 Help and the game fills in one square for you. There is no timer — take your time.<br>6. You can stop any time. When you come back, the game will ask: Continue Game or Start New Game. Tap New Puzzle only when you want a fresh one.</p>
+  <div class="savechoice" id="saveChoice" style="display:none;">
+    <p>You have a game in progress</p>
+    <div class="btnrow">
+      <button class="big green" id="continueBtn">Continue Game</button>
+      <button class="big soft" id="startNewBtn">Start New Game</button>
+    </div>
+  </div>
   <div class="board" id="board"></div>
   <div class="pad" id="pad"></div>
   <div class="btnrow">
@@ -268,7 +278,28 @@
 
   document.getElementById("newBtn").onclick = loadPuzzle;
 
-  if (!restoreGame()) loadPuzzle();
+  function hasValidSave() {
+    try {
+      var raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      JSON.parse(raw);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  if (hasValidSave()) {
+    var saveChoiceBox = document.getElementById("saveChoice");
+    saveChoiceBox.style.display = "block";
+    document.getElementById("continueBtn").onclick = function () {
+      saveChoiceBox.style.display = "none";
+      if (!restoreGame()) loadPuzzle();
+    };
+    document.getElementById("startNewBtn").onclick = function () {
+      saveChoiceBox.style.display = "none";
+      clearSave();
+      loadPuzzle();
+    };
+  } else if (!restoreGame()) loadPuzzle();
 </script>
 </body>
 </html>

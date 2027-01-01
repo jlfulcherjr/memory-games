@@ -285,6 +285,11 @@
       .seg button.active { background: var(--accent); color: var(--accent-ink); }
 
       .rules { color: var(--muted); font-size: 0.95rem; line-height: 1.55; margin: 2px 0 0; max-width: 62ch; }
+      .save-choice { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 20px; text-align: center; }
+      .save-choice p { font-size: 1.5rem; font-weight: 700; margin: 0 0 16px; }
+      .save-choice button { font-size: 1.25rem; font-weight: 700; padding: 14px 26px; border-radius: 10px; cursor: pointer; margin: 6px; min-height: 3rem; }
+      .save-choice button.continue { background: var(--accent); border: 1.5px solid var(--accent-dark); color: var(--accent-ink); }
+      .save-choice button.new { background: var(--btn-bg); border: 1.5px solid var(--btn-line); color: var(--ink); }
 
       /* ---------- Keep this game ---------- */
       .keep {
@@ -382,6 +387,11 @@
 <a href="index.html" style="display:block;text-align:center;font-size:24px;font-weight:bold;padding:18px 12px;margin:0 0 14px 0;background:#123140;color:#ffffff;text-decoration:none;">← Back to Games Menu</a>
 <div aria-hidden="true" style="text-align:center;font-size:64px;line-height:1.25;padding:14px 12px;margin:0 0 14px 0;background:#e7e6fb;border-radius:14px;">🗼</div>
     <div class="stage" id="stage">
+      <div class="save-choice" id="saveChoice" style="display:none;">
+        <p>You have a game in progress</p>
+        <button type="button" class="continue" id="continueGameBtn">Continue Game</button>
+        <button type="button" class="new" id="startNewGameBtn">Start New Game</button>
+      </div>
       <header class="topbar">
         <div>
           <h1>Tower of Hanoi</h1>
@@ -440,7 +450,7 @@
         <button type="button" class="ctl-btn primary" id="restartBtn">New game</button>
       </div>
 
-      <p class="rules app-only"><strong>How to play:</strong> tap a peg to lift its top ring, then tap the peg where it should go. A ring can land only on an empty peg or on a bigger ring. Move the whole stack to peg 2 or peg 3 to win. Fewer rings is a quicker game; six rings takes at least 63 moves done perfectly. Keys 1, 2, 3 work too. You can stop any time — answer the phone, close the page — and your game will be right where you left it when you come back.</p>
+      <p class="rules app-only"><strong>How to play:</strong> tap a peg to lift its top ring, then tap the peg where it should go. A ring can land only on an empty peg or on a bigger ring. Move the whole stack to peg 2 or peg 3 to win. Fewer rings is a quicker game; six rings takes at least 63 moves done perfectly. Keys 1, 2, 3 work too. You can stop any time. When you come back, the game will ask: Continue Game or Start New Game.</p>
 
       <section class="keep app-only" aria-labelledby="keepTitle">
         <h2 id="keepTitle">Keep this game — play again anytime</h2>
@@ -838,7 +848,29 @@
           document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
         }
 
-        if (!restoreGame()) reset(4);
+        function hasValidSave() {
+          try {
+            var raw = localStorage.getItem(SAVE_KEY);
+            if (!raw) return false;
+            JSON.parse(raw);
+            return true;
+          } catch (e) { return false; }
+        }
+        document.getElementById("continueGameBtn").addEventListener("click", function () {
+          document.getElementById("saveChoice").style.display = "none";
+          if (!restoreGame()) reset(4);
+        });
+        document.getElementById("startNewGameBtn").addEventListener("click", function () {
+          document.getElementById("saveChoice").style.display = "none";
+          clearSave();
+          reset(4);
+        });
+        if (hasValidSave()) {
+          document.getElementById("saveChoice").style.display = "block";
+        } else {
+          document.getElementById("saveChoice").style.display = "none";
+          if (!restoreGame()) reset(4);
+        }
       })();
     </script>
   </body>
