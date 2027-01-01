@@ -9,6 +9,7 @@
   .wrap { max-width: 640px; margin: 0 auto; }
   h1 { font-size: 34px; text-align: center; margin: 10px 0 4px; }
   p.progress { font-size: 20px; text-align: center; color: #555; margin: 0 0 16px; }
+  p.how { font-size: 20px; text-align: center; color: #555; margin: 0 0 14px; }
   .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
   button.tile { font-size: 64px; line-height: 1.2; padding: 22px 0; border-radius: 18px; border: 3px solid #b9d2de; background: #ffffff; cursor: pointer; }
   button.tile.picked { border-color: #e0a800; background: #fff3b0; }
@@ -24,6 +25,7 @@
 <div aria-hidden="true" style="text-align:center;font-size:64px;line-height:1.25;padding:14px 12px;margin:0 0 14px 0;background:#e6f4ea;border-radius:14px;">🔑</div>
 <div class="wrap">
   <h1>Which Two Go Together?</h1>
+  <p class="how">Some pictures belong together — like a key 🔑 and a lock 🔒. Tap one picture, then tap the picture that goes with it. Right pairs turn green. Find all 3 pairs.</p>
   <p class="progress" id="progress">Tap two pictures that belong together.</p>
   <div class="grid" id="grid"></div>
   <div class="msg" id="msg"></div>
